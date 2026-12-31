@@ -24,7 +24,8 @@
         "useIterableCallbackReturn": "off",
         "noAssignInExpressions": "off",
         "noExplicitAny": "off",
-        "noDuplicateProperties": "off"
+        "noDuplicateProperties": "off",
+        "noRedundantUseStrict": "off"
       },
       "correctness": {
         "noInnerDeclarations": "off"
