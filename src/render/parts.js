@@ -281,6 +281,15 @@ export function drawFigure(ctx, x, y, scale, facing, pose, lookId, c, t, extra) 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
+  // A thin light edge under the body, so figures stand out from the ground and from each other.
+  const edge = 2.2 / look.size;
+  strokeLimb(ctx, j.legB, b.limb + edge, c.edge);
+  strokeLimb(ctx, j.armB, b.limb * 0.92 + edge, c.edge);
+  strokeLimb(ctx, j.legF, b.limb + edge, c.edge);
+  strokeLimb(ctx, j.armF, b.limb * 0.92 + edge, c.edge);
+  torsoPath(ctx, j, b.trunk + edge);
+  circle(ctx, j.headX, j.headY, j.headR + edge / 2, c.edge);
+
   strokeLimb(ctx, j.legB, b.limb, c.bodyBack);
   strokeLimb(ctx, j.armB, b.limb * 0.92, c.bodyBack);
   for (const p of look.back) BACK[p](ctx, j, c, t, walking);

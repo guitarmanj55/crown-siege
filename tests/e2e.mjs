@@ -103,6 +103,7 @@ async function battleBar(page, { check }) {
     await page.setViewportSize({ width, height });
     await page.evaluate(([s, b]) => { for (const [k, v] of [['--l', s], ['--r', s], ['--b', b]]) document.documentElement.style.setProperty(k, v + 'px'); }, [side, bottom]);
     await page.waitForTimeout(150);
+    await tap('#skirmishBtn');
     await tap('#playBtn');
     await page.waitForTimeout(400);
     check(`${at}: the warband is named`, /Goblin Swarm|Iron Brutes|Shaman Circle|Troll Host/.test(await page.locator('#news').innerText()));
@@ -135,6 +136,76 @@ async function battleBar(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
 }
 
+// The campaign by touch: the map, a locked battle, the first battle's short bar, winning, and the next battle opening.
+async function campaign(page, { check }) {
+  const shot = (n) => page.screenshot({ path: fileURLToPath(new URL(`../../e2e-kit/out/crown-siege/campaign-${n}.png`, import.meta.url)) });
+  const tap = async (s) => { const b = await page.locator(s).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(150); };
+  const size = async (width, height, side, bottom) => {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(([s, b]) => { for (const [k, v] of [['--l', s], ['--r', s], ['--b', b]]) document.documentElement.style.setProperty(k, v + 'px'); window.dispatchEvent(new Event('resize')); }, [side, bottom]);
+    await page.waitForTimeout(250);
+  };
+  const text = (s) => page.locator(s).textContent();
+  await size(874, 402, 62, 21);
+  await tap('#campaignBtn');
+  const bad = await page.evaluate(() => {
+    const out = [], strip = document.querySelector('#mapInfo').getBoundingClientRect();
+    if (strip.left < 62 || strip.right > innerWidth - 62 || strip.bottom > innerHeight - 21) out.push('strip outside');
+    const boxes = [...document.querySelectorAll('.mapNode')].map((e) => e.getBoundingClientRect());
+    boxes.forEach((q, i) => {
+      if (q.width < 43.9 || q.height < 43.9) out.push(`small: ${i + 1}`);
+      if (q.left < 62 || q.right > innerWidth - 62 || q.bottom > strip.top) out.push(`outside: ${i + 1}`);
+      if (i && q.left < boxes[i - 1].right - 0.5 && Math.abs(q.top - boxes[i - 1].top) < 44) out.push(`overlap: ${i}`);
+    });
+    if (boxes.length !== 12) out.push(`${boxes.length} battles`);
+    const sc = document.querySelector('#mapScroll');
+    if (sc.scrollWidth > sc.clientWidth) out.push('road scrolls');
+    return out;
+  });
+  check('map 874x402: twelve battles on one screen, tappable, in the safe area', bad.length === 0, bad.join('; '));
+  await shot('map-874');
+  await tap('[data-battle="4"]');
+  check('map: a locked battle says what it needs', /Needs 5 stars/.test(await text('#mapTwist')), await text('#mapTwist'));
+  await tap('#fightBtn');
+  check('map: a locked battle does not start', await page.locator('#map').isVisible());
+  await tap('[data-battle="0"]');
+  await tap('#fightBtn');
+  await page.waitForTimeout(300);
+  const bar = await page.evaluate(() => [...document.querySelectorAll('#hud .bottom button')].filter((e) => e.getClientRects().length).map((e) => e.getAttribute('aria-label') || e.textContent.trim()));
+  check('battle 1: only miner, sell, footman, archer and the three orders', bar.length === 7, bar.join(', '));
+  await page.keyboard.press('4');
+  await page.keyboard.press('u');
+  check('battle 1: locked units and keep upgrades refuse the keyboard too', await page.evaluate(() => window.__crown.world.factions.kingdom.queue.length === 0) && !(await page.locator('#keepBar').isVisible()));
+  await shot('battle-1');
+  await tap('#pauseBtn'); await tap('#quitBtn');
+  check('quitting a campaign battle goes back to the map', await page.locator('#map').isVisible());
+  await tap('#fightBtn');
+  await page.evaluate(() => { window.__crown.world.buildings.horde.hp = 0; });
+  await page.waitForSelector('#againBtn', { state: 'visible', timeout: 15000 });
+  check('a quick clean win earns three stars', await page.locator('#endStars .star.on').count() === 3);
+  await shot('won');
+  await tap('#againBtn');
+  check('then the map offers battle 2', await page.locator('#map').isVisible() && /Night Raid/.test(await text('#mapName')) && (await text('#fightBtn')) === 'Fight');
+  await size(667, 375, 0, 0);
+  const small = await page.evaluate(() => { const sc = document.querySelector('#mapScroll'), q = document.querySelector('.mapNode.next').getBoundingClientRect(); return { scrolls: sc.scrollWidth > sc.clientWidth, seen: q.left >= 0 && q.right <= innerWidth, px: q.width }; });
+  check('map 667x375: the road scrolls, with the next battle in view', small.scrolls && small.seen && small.px >= 43.9, JSON.stringify(small));
+  await shot('map-667');
+  await tap('#mapBack');
+  await page.evaluate(() => document.documentElement.removeAttribute('style'));
+  await page.setViewportSize({ width: 402, height: 874 });
+}
+
+// Without a network: the stars are still there, and the next battle starts.
+async function offlineCampaign(page, { check }) {
+  await page.setViewportSize({ width: 874, height: 402 });
+  await page.waitForTimeout(250);
+  await page.locator('#campaignBtn').click();
+  check('offline: the stars are kept', (await page.locator('#mapStars').textContent()) === '3/36');
+  await page.locator('#fightBtn').click();
+  await page.waitForTimeout(400);
+  check('offline: the next battle starts', await page.evaluate(() => window.__crown.world.t > 0 && document.querySelector('#news').textContent.includes('Night Raid')));
+}
+
 await runPhoneCheck({
   name: 'crown-siege',
   appDir: fileURLToPath(new URL('..', import.meta.url)),
@@ -144,5 +215,7 @@ await runPhoneCheck({
     await titleBattle(page, ctx);
     await titleLandscape(page, ctx);
     await battleBar(page, ctx);
+    await campaign(page, ctx);
   },
+  offline: offlineCampaign,
 });

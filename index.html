@@ -68,12 +68,8 @@
         </div>
       </div>
       <div class="controls">
-        <div class="diff" role="radiogroup" aria-label="Difficulty">
-          <button type="button" data-diff="easy">Easy</button>
-          <button type="button" data-diff="normal">Normal</button>
-          <button type="button" data-diff="hard">Hard</button>
-        </div>
-        <button type="button" id="playBtn" class="big">Play</button>
+        <button type="button" id="campaignBtn" class="big">Campaign</button>
+        <button type="button" id="skirmishBtn" class="small">Skirmish</button>
         <div class="row">
           <button type="button" id="soundBtn" class="small">Sound: on</button>
           <button type="button" id="helpBtn" class="small">How to play</button>
@@ -82,10 +78,43 @@
     </div>
   </section>
 
+  <section id="map" class="screen" hidden>
+    <div id="mapScroll"><div id="mapStage"></div></div>
+    <header class="mapTop">
+      <button type="button" id="mapBack" class="round" aria-label="Back to the menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-8 7 8 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h2>Campaign</h2>
+      <span class="chip" title="Stars"><i class="ico star"></i><b id="mapStars">0/36</b></span>
+      <span class="chip crowns" title="Crowns"><i class="ico crown"></i><b class="crownCount">0</b></span>
+    </header>
+    <div id="mapInfo">
+      <div class="mapText"><h3 id="mapName"></h3><p id="mapTwist"></p><p id="mapPrize"></p></div>
+      <ul id="mapGoals"></ul>
+      <button type="button" id="fightBtn" class="big">Fight</button>
+    </div>
+  </section>
+
+  <section id="skirmish" class="screen" hidden>
+    <div class="panel">
+      <h2>Skirmish</h2>
+      <p class="tag">One battle, every unit, a random warband.</p>
+      <div class="diff" role="radiogroup" aria-label="Difficulty">
+        <button type="button" data-diff="easy">Easy</button>
+        <button type="button" data-diff="normal">Normal</button>
+        <button type="button" data-diff="hard">Hard</button>
+      </div>
+      <button type="button" id="playBtn" class="big">Fight</button>
+      <div class="row"><button type="button" class="small back">Back</button></div>
+      <p id="skirmishRecord" class="record"></p>
+    </div>
+  </section>
+
   <section id="help" class="screen" hidden>
     <div class="panel wide">
       <h2>How to play</h2>
       <ul>
+        <li><b>Campaign</b>: twelve battles along the road to the Dark Tower. Each has three stars: win, win in time, and keep your castle at half health or more. Stars open the gates, and wins unlock new units and powers. <b>Skirmish</b> is a single battle with everything unlocked.</li>
         <li><b>Miners</b> dig gold and tend the crystal for mana. More miners, more gold. Miners and soldiers share one population of 40.</li>
         <li><b>Sell</b>: tap the red <b>−</b>, then a unit, to send one home and free its place. It pays half its gold for the health it has left. Queued units are refunded in full.</li>
         <li><b>Tap your keep</b> to spend gold on sharper arrows, faster training or tougher soldiers, for this battle.</li>
@@ -152,6 +181,7 @@
   <section id="end" class="screen" hidden>
     <div class="panel">
       <h2 id="endTitle">Victory</h2>
+      <div id="endStars" class="stars" hidden></div>
       <p id="endText" class="tag"></p>
       <div class="endBody">
         <dl id="endStats" class="stats"></dl>

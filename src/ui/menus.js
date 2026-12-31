@@ -2,7 +2,7 @@
 import { dailyQuests, achievementList, streakBonus, dayKey, UPGRADES, BANNERS, upgradePrice } from '../progress.js';
 
 const $ = (s) => document.querySelector(s);
-const SCREENS = ['title', 'help', 'quests', 'shop', 'pause', 'end'];
+const SCREENS = ['title', 'map', 'skirmish', 'help','quests', 'shop', 'pause', 'end'];
 
 export function showScreen(name) {
   for (const s of SCREENS) $('#' + s).hidden = s !== name;
@@ -14,17 +14,9 @@ export function fmtTime(sec) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export function renderTitle(save) {
-  for (const b of document.querySelectorAll('[data-diff]')) {
-    const on = b.dataset.diff === save.difficulty;
-    b.classList.toggle('on', on);
-    b.setAttribute('aria-checked', String(on));
-    b.setAttribute('role', 'radio');
-  }
-  const r = save.record[save.difficulty];
-  const parts = [`${cap(save.difficulty)}: ${r.won} won, ${r.lost} lost`];
-  if (r.best !== null) parts.push(`fastest win ${fmtTime(r.best)}`);
-  $('#record').textContent = parts.join(' · ');
+/** line: the campaign's progress, under the game's name. */
+export function renderTitle(save, line) {
+  $('#record').textContent = line;
   renderSound(save.sound);
   renderCrowns(save);
   const left = dailyQuests(save).filter((q) => !q.done).length;
@@ -34,7 +26,20 @@ export function renderTitle(save) {
   $('#questsBtn').setAttribute('aria-label', left ? `Quests, ${left} to do today` : 'Quests');
 }
 
-function renderCrowns(save) {
+export function renderSkirmish(save) {
+  for (const b of document.querySelectorAll('[data-diff]')) {
+    const on = b.dataset.diff === save.difficulty;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+    b.setAttribute('role', 'radio');
+  }
+  const r = save.record[save.difficulty];
+  const parts = [`${cap(save.difficulty)}: ${r.won} won, ${r.lost} lost`];
+  if (r.best !== null) parts.push(`fastest win ${fmtTime(r.best)}`);
+  $('#skirmishRecord').textContent = parts.join(' · ');
+}
+
+export function renderCrowns(save) {
   $('#crowns').textContent = String(save.crowns);
   for (const n of document.querySelectorAll('.crownCount')) n.textContent = String(save.crowns);
 }
@@ -137,12 +142,19 @@ export function renderSound(on) {
   for (const id of ['#soundBtn', '#soundBtn2']) $(id).textContent = `Sound: ${on ? 'on' : 'off'}`;
 }
 
-export function renderEnd(won, difficulty, world, player, rewards = []) {
+/**
+ * name: the battle's name, or the Skirmish difficulty. campaign (campaign battles only): { stars (html, '' after a loss), unlocked }.
+ * After a campaign win the big button goes on to the map; otherwise it fights again.
+ */
+export function renderEnd(won, name, world, player, rewards = [], campaign = null) {
   const f = world.factions[player];
   $('#endTitle').textContent = won ? 'Victory!' : 'Defeat';
-  $('#endText').textContent = won
-    ? `The dark tower falls. (${cap(difficulty)})`
-    : `The keep has fallen. (${cap(difficulty)})`;
+  $('#endText').textContent = `${won ? 'The dark tower falls.' : 'The keep has fallen.'} (${cap(name)})`;
+  const stars = $('#endStars');
+  stars.hidden = !(campaign && campaign.stars);
+  stars.innerHTML = campaign ? campaign.stars : '';
+  $('#againBtn').textContent = !campaign ? 'Play again' : won ? 'Back to the map' : 'Try again';
+  $('#menuBtn').textContent = !campaign ? 'Menu' : won ? 'Replay' : 'Map';
   const rows = [
     ['Time', fmtTime(world.t)],
     ['Units trained', f.stats.trained],
@@ -159,7 +171,12 @@ export function renderEnd(won, difficulty, world, player, rewards = []) {
   }
   const ul = $('#endRewards');
   ul.textContent = '';
-  ul.hidden = !rewards.length;
+  ul.hidden = !rewards.length && !(campaign && campaign.unlocked);
+  if (campaign && campaign.unlocked) {
+    const li = el('li', 'unlock');
+    li.append(el('span', '', `Unlocked: ${campaign.unlocked}`));
+    ul.append(li);
+  }
   let total = 0;
   for (const r of rewards) {
     total += r.crowns;

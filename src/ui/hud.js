@@ -92,7 +92,14 @@ export function createHud(player, handlers) {
     clearTimeout(newsTimer);
     newsTimer = setTimeout(() => { news.hidden = true; }, seconds * 1000);
   }
-  function reset() { setMode('train'); news.hidden = true; clearTimeout(newsTimer); }
+  /** A new battle. locked: what the player may not use in it (unit types, 'lightning'), left out of the bar. */
+  function reset(locked = new Set()) {
+    setMode('train');
+    news.hidden = true;
+    clearTimeout(newsTimer);
+    for (const type of UNIT_TYPES) buttons[type].el.hidden = locked.has(type);
+    spellBtn.hidden = locked.has('lightning');
+  }
 
   const cmds = [...document.querySelectorAll('#cmds [data-stance]')];
   for (const c of cmds) c.addEventListener('pointerdown', (e) => { e.preventDefault(); handlers.onStance(c.dataset.stance); });

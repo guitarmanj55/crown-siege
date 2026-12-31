@@ -1,107 +1,12 @@
-// The scene: dusk sky, parallax mountains, ground, keep, dark tower, mines, crystals, units and missiles.
+// The scene: backdrop (scenery.js), keep, dark tower, mines, crystals, units, missiles and weather.
 import { FACTIONS, SPELLS } from '../sim/factions.js';
+import { drawBackdrop, drawWeather } from './scenery.js';
+import { themeFor } from './themes.js';
 import { poseFor } from './rig.js';
 import { drawFigure, LOOKS } from './parts.js';
 import { sx } from './camera.js';
 
 const TAU = Math.PI * 2;
-let skyCache = { groundY: 0, grad: null };
-
-function ridge(x, seed, amp) {
-  return (
-    Math.sin(x * 0.0021 + seed) * amp +
-    Math.sin(x * 0.0057 + seed * 2.3) * amp * 0.45 +
-    Math.sin(x * 0.013 + seed * 5.1) * amp * 0.18
-  );
-}
-
-const LAYERS = [
-  { f: 0.1, seed: 1.7, base: 150, amp: 70, color: '#4b3463' },
-  { f: 0.25, seed: 4.2, base: 95, amp: 50, color: '#36264a' },
-  { f: 0.5, seed: 8.9, base: 42, amp: 22, color: '#241c30', trees: true },
-];
-
-function drawSky(ctx, cam, t) {
-  const { w } = cam;
-  if (skyCache.groundY !== cam.groundY) {
-    const g = ctx.createLinearGradient(0, 0, 0, cam.groundY);
-    g.addColorStop(0, '#1c1736');
-    g.addColorStop(0.45, '#5a3463');
-    g.addColorStop(0.78, '#c4626a');
-    g.addColorStop(1, '#f3a65a');
-    skyCache = { groundY: cam.groundY, grad: g };
-  }
-  ctx.fillStyle = skyCache.grad;
-  ctx.fillRect(0, 0, w, cam.groundY + 2);
-  // stars in the upper sky
-  ctx.fillStyle = '#fff';
-  for (let i = 0; i < 26; i++) {
-    const x = ((i * 137.5 + 40) % 1000) / 1000 * w - (cam.x * 0.02) % w;
-    const y = ((i * 71.3) % 100) / 100 * cam.groundY * 0.35;
-    ctx.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(t * 0.7 + i));
-    ctx.fillRect((x + w) % w, y, 1.3, 1.3);
-  }
-  ctx.globalAlpha = 1;
-  // setting sun, low over the far end of the lane
-  const sunX = w * 0.66 - cam.x * cam.scale * 0.04;
-  const sunY = cam.groundY - 95 * cam.scale;
-  const r = 46 * cam.scale;
-  if (!Number.isFinite(sunX + sunY + r)) return; // a zero-sized frame while the window is resizing
-  const sg = ctx.createRadialGradient(sunX, sunY, r * 0.2, sunX, sunY, r * 3);
-  sg.addColorStop(0, 'rgba(255,214,140,0.9)');
-  sg.addColorStop(0.3, 'rgba(255,170,100,0.35)');
-  sg.addColorStop(1, 'rgba(255,140,90,0)');
-  ctx.fillStyle = sg;
-  ctx.fillRect(sunX - r * 3, sunY - r * 3, r * 6, r * 6);
-  ctx.fillStyle = '#ffd890';
-  ctx.beginPath(); ctx.arc(sunX, sunY, r * 0.75, 0, TAU); ctx.fill();
-}
-
-function drawLayers(ctx, cam) {
-  const s = cam.scale;
-  const step = 10;
-  for (const L of LAYERS) {
-    ctx.fillStyle = L.color;
-    ctx.beginPath();
-    ctx.moveTo(0, cam.groundY + 2);
-    const trees = [];
-    for (let x = 0; x <= cam.w + step; x += step) {
-      const lx = x / s + cam.x * L.f;
-      const y = cam.groundY - (L.base + ridge(lx, L.seed, L.amp)) * s;
-      ctx.lineTo(x, y);
-      if (L.trees && Math.floor(lx / 23) !== Math.floor((lx - step / s) / 23)) trees.push(x, y);
-    }
-    ctx.lineTo(cam.w, cam.groundY + 2);
-    ctx.closePath();
-    ctx.fill();
-    for (let i = 0; i < trees.length; i += 2) {
-      const tx = trees[i], ty = trees[i + 1];
-      const th = (12 + ((tx * 7) % 9)) * s;
-      ctx.beginPath(); ctx.moveTo(tx - th * 0.32, ty + 2); ctx.lineTo(tx, ty - th); ctx.lineTo(tx + th * 0.32, ty + 2); ctx.fill();
-    }
-  }
-}
-
-function drawGround(ctx, cam) {
-  const s = cam.scale;
-  const top = cam.groundY - 12 * s;
-  const g = ctx.createLinearGradient(0, top, 0, cam.h);
-  g.addColorStop(0, '#3b4527');
-  g.addColorStop(0.12, '#2e3220');
-  g.addColorStop(1, '#15130e');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, top, cam.w, cam.h - top);
-  // worn path along the lane
-  ctx.fillStyle = 'rgba(160,130,90,0.13)';
-  ctx.fillRect(0, cam.groundY - 7 * s, cam.w, 14 * s);
-  // pebbles that scroll with the world
-  ctx.fillStyle = 'rgba(0,0,0,0.25)';
-  const start = Math.floor(cam.x / 37) * 37;
-  for (let x = start; x < cam.x + cam.viewW + 40; x += 37) {
-    const k = (x * 9301 + 49297) % 233280 / 233280;
-    ctx.fillRect(sx(cam, x + k * 20), cam.groundY + (12 + k * 40) * s, (2 + k * 4) * s, 1.5 * s);
-  }
-}
 
 function inWorld(ctx, cam, x) {
   ctx.save();
@@ -257,8 +162,8 @@ function drawCrystal(ctx, c, t) {
 
 function drawBuildingBar(ctx, b, top) {
   const k = b.hp / b.maxHp;
-  rect(ctx, -40, top, 80, 6, 'rgba(0,0,0,0.6)');
-  rect(ctx, -39, top + 1, 78 * k, 4, k > 0.5 ? '#7fdc6a' : k > 0.25 ? '#ffc94a' : '#ff5a3a');
+  rect(ctx, -41, top - 1, 82, 9, '#14101c');
+  rect(ctx, -39, top + 1, 78 * k, 5,k > 0.5 ? '#7fdc6a' : k > 0.25 ? '#ffc94a' : '#ff5a3a');
 }
 
 /** Draw a unit's figure; also used for the HUD icons. */
@@ -341,10 +246,9 @@ function drawSpellMarks(ctx, world, cam, aim, t) {
 }
 
 /** Draw everything except particles (fx draws on top). */
-export function drawScene(ctx, world, cam, t, aim) {
-  drawSky(ctx, cam, t);
-  drawLayers(ctx, cam);
-  drawGround(ctx, cam);
+export function drawScene(ctx, world, cam, t, aim, calm = false) {
+  const theme = themeFor(world);
+  drawBackdrop(ctx, cam, t, theme, world.width);
   for (const id of ['kingdom', 'horde']) {
     const f = world.factions[id];
     const c = FACTIONS[id].colors;
@@ -356,11 +260,13 @@ export function drawScene(ctx, world, cam, t, aim) {
     const x = sx(cam, b.x);
     if (x < -200 || x > cam.w + 200) continue;
     inWorld(ctx, cam, b.x);
-    if (id === 'kingdom') { drawKeep(ctx, b, FACTIONS.kingdom.colors, t); drawBuildingBar(ctx, b, -250); }
-    else { drawTower(ctx, b, FACTIONS.horde.colors, t); drawBuildingBar(ctx, b, -292); }
+    // The bars sit on the walls: above the roofs they were behind the HUD, or off the top of the screen.
+    if (id === 'kingdom') { drawKeep(ctx, b, FACTIONS.kingdom.colors, t); drawBuildingBar(ctx, b, -124); }
+    else { drawTower(ctx, b, FACTIONS.horde.colors, t); drawBuildingBar(ctx, b, -70); }
     ctx.restore();
   }
   drawUnits(ctx, world, cam, t);
   drawProjectiles(ctx, world, cam);
+  drawWeather(ctx, cam, t, theme, calm);
   drawSpellMarks(ctx, world, cam, aim, t);
 }

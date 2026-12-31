@@ -1,7 +1,7 @@
 /* Crown Siege service worker: plays offline once opened online.
    The shell is network-first so a new release arrives as soon as you're online; icons are cache-first.
    Bump CACHE for every release, and add new files to SHELL. */
-var CACHE = "crownsiege-v10";
+var CACHE = "crownsiege-v11";
 var SHELL = [
   "./",
   "index.html",
@@ -10,6 +10,7 @@ var SHELL = [
   "src/main.js",
   "src/audio.js",
   "src/progress.js",
+  "src/campaign.js",
   "src/sim/world.js",
   "src/sim/factions.js",
   "src/sim/combat.js",
@@ -23,10 +24,13 @@ var SHELL = [
   "src/render/parts.js",
   "src/render/fx.js",
   "src/render/draw.js",
+  "src/render/scenery.js",
+  "src/render/themes.js",
   "src/render/camera.js",
   "src/ui/hud.js",
   "src/ui/input.js",
   "src/ui/menus.js",
+  "src/ui/map.js",
   "src/ui/store.js",
   "icons/icon-192.png",
   "icons/icon-512.png",

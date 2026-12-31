@@ -34,7 +34,7 @@ export const FACTIONS = {
     building: 'keep',
     buildingName: 'Castle Keep',
     colors: {
-      body: '#24365a', bodyBack: '#192640', skin: '#e2b48f', steel: '#a9bdd8', steelDark: '#6d84a6',
+      body: '#36528a', bodyBack: '#263a64', edge: '#b9d3ff', skin: '#e2b48f', steel: '#a9bdd8', steelDark: '#6d84a6',
       gold: '#e9b949', cloth: '#3567bf', clothDark: '#24498c', wood: '#7a5230', crystal: '#7fd4ff',
       glow: '#bfe8ff', dot: '#6fb2ff',
     },
@@ -53,7 +53,7 @@ export const FACTIONS = {
     building: 'tower',
     buildingName: 'Dark Tower',
     colors: {
-      body: '#34452a', bodyBack: '#243019', skin: '#73a03c', steel: '#6b6a5e', steelDark: '#45443c',
+      body: '#4b5a34', bodyBack: '#353f25', edge: '#ffb48a', skin: '#73a03c', steel: '#6b6a5e', steelDark: '#45443c',
       gold: '#c9a25a', cloth: '#a24a26', clothDark: '#74321a', wood: '#5e3f22', crystal: '#9dff6a',
       glow: '#d6ffb0', dot: '#ff7a4a',
     },

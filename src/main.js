@@ -12,7 +12,9 @@ import { createFx, fxEvent, updateFx, drawFx, drawFlash, burst } from './render/
 import { createCamera, resizeCamera, updateCamera, centerOn, drawMinimap, sx } from './render/camera.js';
 import { createHud } from './ui/hud.js';
 import { attachInput } from './ui/input.js';
-import { showScreen, renderTitle, renderEnd, renderSound, renderQuests, renderShop } from './ui/menus.js';
+import { showScreen, renderTitle, renderSkirmish, renderCrowns, renderEnd, renderSound, renderQuests, renderShop } from './ui/menus.js';
+import { renderMap, showBattle, starRow, campaignLine } from './ui/map.js';
+import { BATTLES, battleBlock, battleOptions, nextBattle, recordBattle } from './campaign.js';
 import { loadSave, writeSave, recordResult } from './ui/store.js';
 import { unlockAudio, sfx, setSound, suspendAudio, resumeAudio } from './audio.js';
 import { FACTIONS } from './sim/factions.js';
@@ -32,9 +34,11 @@ const cam = createCamera();
 let fx = createFx();
 const aim = { active: false, x: null };
 
-// mode: 'title' (attract battle behind the menu) | 'playing' | 'paused' | 'ended'
+// mode: 'title' (attract battle behind the menu) | 'map' (campaign map, nothing drawn behind it) | 'playing' | 'paused' | 'ended'
 let mode = 'title';
 let world = null;
+let battle = null; // the campaign battle being fought (its number, from 0), or null in a Skirmish
+let chosen = 0; // the battle picked on the map
 let difficulty = save.difficulty;
 let acc = 0;
 let lastFrame = performance.now();
@@ -53,9 +57,16 @@ function newAttract() {
   centerOn(cam, fightX, world.width);
 }
 
+/** Start (or restart) a battle: the campaign's `battle`, or a Skirmish when it is null. */
 function startGame() {
-  difficulty = save.difficulty;
-  world = createWorld({ ai: { horde: difficulty }, seed: (Math.random() * 1e9) | 0, boons: { [PLAYER]: boonsFor(save) } });
+  const seed = (Math.random() * 1e9) | 0;
+  if (battle === null) {
+    difficulty = save.difficulty;
+    world = createWorld({ ai: { horde: difficulty }, seed, boons: { [PLAYER]: boonsFor(save) } });
+  } else {
+    difficulty = BATTLES[battle].diff;
+    world = createWorld({ ...battleOptions(save, battle), seed });
+  }
   fx = createFx();
   aim.active = false;
   acc = 0;
@@ -64,10 +75,35 @@ function startGame() {
   mode = 'playing';
   showScreen(null);
   resize(); // puts the ground back at its playing height; the minimap has a size only once the HUD is showing
-  hud.reset();
+  hud.reset(world.factions[PLAYER].locked);
   const band = WARBANDS[world.warband];
-  hud.say(band.name, band.hint, 7);
+  if (battle === null) hud.say(band.name, band.hint, 7);
+  else hud.say(BATTLES[battle].name, BATTLES[battle].twist, 7);
   sfx('horn');
+}
+
+/** The campaign map, with a battle chosen (by default the next one to win). */
+function openMap(i = nextBattle(save)) {
+  mode = 'map';
+  chosen = i;
+  showScreen('map');
+  drawMap();
+  showBattle(chosen);
+}
+function drawMap() {
+  renderCrowns(save);
+  renderMap(save, chosen, { onSelect: (i) => { unlockAudio(); chosen = i; sfx('click'); drawMap(); $(`.mapNode[data-battle="${i}"]`).focus({ preventScroll: true }); } });
+}
+function fightChosen() {
+  unlockAudio();
+  if (battleBlock(save, chosen)) { sfx('denied'); return; }
+  battle = chosen;
+  startGame();
+}
+/** Leave a battle: back to the map it came from, or to the menu. */
+function leave() {
+  if (battle === null) toTitle();
+  else openMap(battle);
 }
 
 function pause() {
@@ -96,16 +132,22 @@ function toTitle() {
 function showMenu() {
   const rolled = refreshDaily(save, new Date());
   if (checkAchievements(save).length || rolled) writeSave(save);
-  renderTitle(save);
+  renderTitle(save, campaignLine(save));
   showScreen('title');
 }
 
 function finish() {
   const won = world.winner === PLAYER;
-  recordResult(save, difficulty, won, world.t);
-  const rewards = applyGame(save, summarize(world, PLAYER, difficulty), new Date());
+  const result = summarize(world, PLAYER, difficulty);
+  if (battle === null) {
+    recordResult(save, difficulty, won, world.t);
+    renderEnd(won, difficulty, world, PLAYER, applyGame(save, result, new Date()));
+  } else {
+    const got = recordBattle(save, battle, result);
+    const rewards = applyGame(save, result, new Date(), got.lines);
+    renderEnd(won, BATTLES[battle].name, world, PLAYER, rewards, { stars: won ? starRow(got.mask) : '', unlocked: got.unlocked });
+  }
   writeSave(save);
-  renderEnd(won, difficulty, world, PLAYER, rewards);
   showScreen('end');
   sfx(won ? 'victory' : 'defeat');
 }
@@ -122,8 +164,12 @@ function resize() {
   mini.width = Math.round(mmW * dpr);
   mini.height = Math.round(mmH * dpr);
 }
-window.addEventListener('resize', resize);
-window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+function onResize() {
+  resize();
+  if (mode === 'map') { drawMap(); showBattle(chosen); }
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 200));
 
 // ---------- events from the sim -> effects and sound ----------
 function volAt(x) {
@@ -183,6 +229,7 @@ function attractCamera(dt) {
 function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
+  if (mode === 'map') { requestAnimationFrame(frame); return; } // the map covers the battlefield
   const running = mode !== 'paused';
   if (running) {
     clock += dt;
@@ -211,7 +258,7 @@ function frame(now) {
   updateCamera(cam, dt, world.width, reducedMotion.matches);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawScene(ctx, world, cam, clock, aim.active ? aim : null);
+  drawScene(ctx, world, cam, clock, aim.active ? aim : null, reducedMotion.matches);
   if (mode === 'playing' && !world.over && hud.mode !== 'keep') drawKeepHint();
   drawFx(ctx, fx, cam);
   drawFlash(ctx, fx, cam.w, cam.h);
@@ -243,7 +290,7 @@ function doUpgrade(id) {
   sfx('coin');
 }
 function toggleKeep() {
-  if (mode !== 'playing' || world.over) return;
+  if (mode !== 'playing' || world.over || world.factions[PLAYER].locked.has('keep')) return;
   hud.setMode(hud.mode === 'keep' ? 'train' : 'keep');
   sfx('click');
 }
@@ -342,7 +389,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 for (const b of document.querySelectorAll('[data-diff]')) {
-  b.addEventListener('click', () => { unlockAudio(); save.difficulty = b.dataset.diff; writeSave(save); renderTitle(save); sfx('click'); });
+  b.addEventListener('click', () => { unlockAudio(); save.difficulty = b.dataset.diff; writeSave(save); renderSkirmish(save); sfx('click'); });
 }
 const toggleSound = () => {
   unlockAudio();
@@ -354,7 +401,12 @@ const toggleSound = () => {
 };
 $('#soundBtn').addEventListener('click', toggleSound);
 $('#soundBtn2').addEventListener('click', toggleSound);
-$('#playBtn').addEventListener('click', () => { unlockAudio(); startGame(); });
+$('#campaignBtn').addEventListener('click', () => { unlockAudio(); sfx('click'); openMap(); });
+$('#mapBack').addEventListener('click', () => { sfx('click'); toTitle(); });
+$('#fightBtn').addEventListener('click', fightChosen);
+$('#skirmishBtn').addEventListener('click', () => { unlockAudio(); sfx('click'); renderSkirmish(save); showScreen('skirmish'); });
+$('#skirmish .back').addEventListener('click', showMenu);
+$('#playBtn').addEventListener('click', () => { unlockAudio(); battle = null; startGame(); });
 $('#helpBtn').addEventListener('click', () => { unlockAudio(); showScreen('help'); });
 $('#help .back').addEventListener('click', () => showScreen('title'));
 $('#questsBtn').addEventListener('click', () => {
@@ -374,9 +426,11 @@ $('#upgradesToggle').addEventListener('click', () => {
 for (const b of document.querySelectorAll('#quests .back, #shop .back')) b.addEventListener('click', showMenu);
 $('#resumeBtn').addEventListener('click', resume);
 $('#restartBtn').addEventListener('click', startGame);
-$('#quitBtn').addEventListener('click', toTitle);
-$('#againBtn').addEventListener('click', startGame);
-$('#menuBtn').addEventListener('click', toTitle);
+$('#quitBtn').addEventListener('click', leave);
+// The end screen's two buttons: after a campaign win the big one goes on to the map (see renderEnd).
+const wonCampaign = () => battle !== null && world.winner === PLAYER;
+$('#againBtn').addEventListener('click', () => { if (wonCampaign()) openMap(); else startGame(); });
+$('#menuBtn').addEventListener('click', () => { if (wonCampaign()) startGame(); else leave(); });
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 
 // Going to the background pauses the game (and the audio).
