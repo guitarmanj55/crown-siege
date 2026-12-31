@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, step, countUnits, STEP } from '../src/sim/world.js';
+import { createWorld, step, skipToBattle, countUnits, STEP } from '../src/sim/world.js';
 import { train, trainBlock, popUsed, spawnUnit, dismissWorker, workerCount, POP_CAP } from '../src/sim/economy.js';
 import { setStance } from '../src/sim/orders.js';
 import { castSpell, spellBlock } from '../src/sim/spells.js';
@@ -248,4 +248,14 @@ test('a giant stomps the foes beside its target and costs three population place
   assert.equal(a.hp, a.maxHp - (STATS.giant.damage - STATS.melee.armor));
   assert.ok(b.hp < b.maxHp, 'splash reached the neighbour');
   assert.equal(far.hp, far.maxHp);
+});
+
+test('the title battle opens with the armies already fighting', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const w = createWorld({ ai: { kingdom: 'normal', horde: 'normal' }, seed });
+    const x = skipToBattle(w);
+    assert.equal(w.over, false);
+    const near = w.units.filter((u) => u.type !== 'worker' && u.state !== 'dead' && !u.inside && Math.abs(u.x - x) < 400);
+    assert.ok(near.some((u) => u.faction === 'kingdom') && near.some((u) => u.faction === 'horde'), `seed ${seed}: both sides near ${x}`);
+  }
 });

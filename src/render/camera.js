@@ -6,11 +6,12 @@ export function createCamera() {
   return { x: 0, vx: 0, w: 1, h: 1, scale: 1, groundY: 0, viewW: 1, shake: 0, shakeX: 0, shakeY: 0, dragging: false };
 }
 
-export function resizeCamera(cam, w, h) {
+/** ground: how far down the screen the lane sits (lower on the title, so the fight shows under the menu). */
+export function resizeCamera(cam, w, h, ground = 0.72) {
   cam.w = w;
   cam.h = h;
   cam.scale = h / VIEW_HEIGHT;
-  cam.groundY = Math.round(h * 0.72);
+  cam.groundY = Math.round(h * ground);
   cam.viewW = w / cam.scale;
 }
 

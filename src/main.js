@@ -1,13 +1,13 @@
 // Crown Siege: wires the simulation, renderer, HUD, input and audio together.
 // The simulation runs at a fixed 60 Hz; the screen is redrawn every animation frame.
-import { createWorld, step, STEP } from './sim/world.js';
+import { createWorld, step, skipToBattle, STEP } from './sim/world.js';
 import { train, dismissWorker } from './sim/economy.js';
 import { setStance } from './sim/orders.js';
 import { castSpell, spellBlock } from './sim/spells.js';
 import { UNIT_TYPES } from './sim/factions.js';
 import { drawScene } from './render/draw.js';
 import { createFx, fxEvent, updateFx, drawFx, drawFlash, burst } from './render/fx.js';
-import { createCamera, resizeCamera, updateCamera, centerOn, drawMinimap, sx } from './render/camera.js';
+import { createCamera, resizeCamera, updateCamera, centerOn, drawMinimap } from './render/camera.js';
 import { createHud } from './ui/hud.js';
 import { attachInput } from './ui/input.js';
 import { showScreen, renderTitle, renderEnd, renderSound, renderQuests, renderShop } from './ui/menus.js';
@@ -38,13 +38,17 @@ let acc = 0;
 let lastFrame = performance.now();
 let clock = 0;
 let endTimer = 0;
+let fightX = 0; // title: where the last blows landed
 let dpr = 1;
 let mmW = 0, mmH = 0;
 
 function newAttract() {
   world = createWorld({ ai: { kingdom: 'normal', horde: 'normal' }, seed: (Math.random() * 1e9) | 0 });
+  fightX = skipToBattle(world);
   fx = createFx();
-  centerOn(cam, 1600, world.width);
+  acc = 0;
+  endTimer = 0;
+  centerOn(cam, fightX, world.width);
 }
 
 function startGame() {
@@ -57,7 +61,7 @@ function startGame() {
   centerOn(cam, world.buildings[PLAYER].x + 330, world.width);
   mode = 'playing';
   showScreen(null);
-  resize(); // the minimap has a size only once the HUD is showing
+  resize(); // puts the ground back at its playing height; the minimap has a size only once the HUD is showing
   sfx('horn');
 }
 
@@ -78,6 +82,7 @@ function resume() {
 
 function toTitle() {
   mode = 'title';
+  resize();
   newAttract();
   showMenu();
 }
@@ -106,7 +111,7 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
-  resizeCamera(cam, w, h);
+  resizeCamera(cam, w, h, mode === 'title' ? 0.9 : 0.72);
   const r = mini.getBoundingClientRect();
   mmW = r.width || 240; mmH = r.height || 30;
   mini.width = Math.round(mmW * dpr);
@@ -125,6 +130,7 @@ function volAt(x) {
 function handleEvents() {
   for (const ev of world.events) {
     fxEvent(fx, ev, cam, { player: PLAYER });
+    if (mode === 'title' && ev.type === 'hit') fightX += (ev.x - fightX) * 0.2;
     if (mode !== 'playing') continue;
     const v = volAt(ev.x);
     switch (ev.type) {
@@ -163,9 +169,7 @@ function ambient(dt) {
 
 // Title: the camera drifts along with the fighting.
 function attractCamera(dt) {
-  let sum = 0, n = 0;
-  for (const u of world.units) if (u.type !== 'worker' && u.state !== 'dead' && !u.inside) { sum += u.x; n++; }
-  const target = (n ? sum / n : 1600) - cam.viewW * 0.45;
+  const target = fightX - cam.viewW / 2;
   cam.x += (target - cam.x) * Math.min(1, dt * 0.4);
 }
 
@@ -190,7 +194,7 @@ function frame(now) {
   }
   if (mode === 'title') {
     attractCamera(dt);
-    if (world.t > 300) newAttract();
+    if (world.t > 900) newAttract(); // a stalemate; most end with a win well before
     if (world.over) { endTimer += dt; if (endTimer > 4) { endTimer = 0; newAttract(); } }
   }
   if (mode === 'playing' && world.over) {
@@ -348,7 +352,6 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 // Debug hook for checks in the browser (not used by the game itself).
 window.__crown = { get world() { return world; }, get mode() { return mode; }, cam };
 
-resize();
 applyBanner();
 toTitle();
 requestAnimationFrame(frame);

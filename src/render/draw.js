@@ -5,7 +5,7 @@ import { drawFigure, LOOKS } from './parts.js';
 import { sx } from './camera.js';
 
 const TAU = Math.PI * 2;
-let skyCache = { h: 0, grad: null };
+let skyCache = { groundY: 0, grad: null };
 
 function ridge(x, seed, amp) {
   return (
@@ -22,14 +22,14 @@ const LAYERS = [
 ];
 
 function drawSky(ctx, cam, t) {
-  const { w, h } = cam;
-  if (skyCache.h !== h) {
+  const { w } = cam;
+  if (skyCache.groundY !== cam.groundY) {
     const g = ctx.createLinearGradient(0, 0, 0, cam.groundY);
     g.addColorStop(0, '#1c1736');
     g.addColorStop(0.45, '#5a3463');
     g.addColorStop(0.78, '#c4626a');
     g.addColorStop(1, '#f3a65a');
-    skyCache = { h, grad: g };
+    skyCache = { groundY: cam.groundY, grad: g };
   }
   ctx.fillStyle = skyCache.grad;
   ctx.fillRect(0, 0, w, cam.groundY + 2);
@@ -130,6 +130,21 @@ function drawBanner(ctx, x, y, len, cloth, emblem, t, dir) {
   ctx.beginPath(); ctx.arc(x + dir * len * 0.45, y - 27 + Math.sin(t * 4 + 1.8) * 1, 3, 0, TAU); ctx.fill();
 }
 
+// Building outlines, for the flash when they are hit. Every part winds the same way, so overlaps stay filled.
+function keepOutline(ctx) {
+  ctx.rect(-62, -132, 124, 132);
+  for (let i = 0; i < 6; i++) ctx.rect(-62 + i * 22, -144, 14, 13);
+  for (const tx of [-80, 46]) {
+    ctx.rect(tx, -172, 34, 172);
+    ctx.moveTo(tx - 5, -172); ctx.lineTo(tx + 17, -222); ctx.lineTo(tx + 39, -172); ctx.closePath();
+  }
+}
+
+function towerOutline(ctx) {
+  ctx.moveTo(-66, 0); ctx.lineTo(66, 0); ctx.lineTo(44, -150); ctx.lineTo(30, -150); ctx.lineTo(24, -218); ctx.lineTo(0, -272); ctx.lineTo(-24, -218); ctx.lineTo(-30, -150); ctx.lineTo(-44, -150);
+  ctx.closePath();
+}
+
 function drawKeep(ctx, b, c, t) {
   const stone = '#5f687b', light = '#7c879c', dark = '#3f4656';
   rect(ctx, -62, -132, 124, 132, stone);
@@ -153,15 +168,13 @@ function drawKeep(ctx, b, c, t) {
   ctx.fillStyle = c.gold;
   ctx.beginPath(); ctx.moveTo(-12, -88); ctx.lineTo(-12, -100); ctx.lineTo(-6, -94); ctx.lineTo(0, -104); ctx.lineTo(6, -94); ctx.lineTo(12, -100); ctx.lineTo(12, -88); ctx.fill();
   drawBanner(ctx, 0, -144, 30, c.cloth, c.gold, t, 1);
-  drawDamage(ctx, b, 120, 130);
+  drawDamage(ctx, b, 120, 130, keepOutline);
 }
 
 function drawTower(ctx, b, c, t) {
   const dark = '#2b2831', darker = '#1d1b22', edge = '#45404c';
   ctx.fillStyle = dark;
-  ctx.beginPath();
-  ctx.moveTo(-66, 0); ctx.lineTo(66, 0); ctx.lineTo(44, -150); ctx.lineTo(30, -150); ctx.lineTo(24, -218); ctx.lineTo(0, -272); ctx.lineTo(-24, -218); ctx.lineTo(-30, -150); ctx.lineTo(-44, -150);
-  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); towerOutline(ctx); ctx.fill();
   ctx.fillStyle = edge;
   ctx.beginPath(); ctx.moveTo(66, 0); ctx.lineTo(44, -150); ctx.lineTo(30, -150); ctx.lineTo(50, 0); ctx.fill();
   ctx.fillStyle = darker;
@@ -190,16 +203,16 @@ function drawTower(ctx, b, c, t) {
   ctx.fillStyle = '#1a2a0c'; ctx.fillRect(-1.5, -236, 3, 8);
   drawBanner(ctx, -30, -150, 26, c.cloth, c.gold, t + 1, -1);
   drawBanner(ctx, 30, -150, 26, c.cloth, c.gold, t + 2, 1);
-  drawDamage(ctx, b, 110, 150);
+  drawDamage(ctx, b, 110, 150, towerOutline);
 }
 
-function drawDamage(ctx, b, w, h) {
+function drawDamage(ctx, b, w, h, outline) {
   const k = b.hp / b.maxHp;
   ctx.strokeStyle = 'rgba(10,8,8,0.7)';
   ctx.lineWidth = 2;
   if (k < 0.7) { ctx.beginPath(); ctx.moveTo(-w * 0.3, -h * 0.9); ctx.lineTo(-w * 0.2, -h * 0.7); ctx.lineTo(-w * 0.32, -h * 0.55); ctx.stroke(); }
   if (k < 0.45) { ctx.beginPath(); ctx.moveTo(w * 0.25, -h * 0.4); ctx.lineTo(w * 0.15, -h * 0.25); ctx.lineTo(w * 0.28, -h * 0.1); ctx.stroke(); }
-  if (b.hitT > 0) { ctx.fillStyle = 'rgba(255,240,220,0.18)'; ctx.fillRect(-w / 2, -h, w, h); }
+  if (b.hitT > 0) { ctx.fillStyle = 'rgba(255,240,220,0.18)'; ctx.beginPath(); outline(ctx); ctx.fill(); }
 }
 
 function drawMine(ctx, t, seed) {

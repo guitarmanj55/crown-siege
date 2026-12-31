@@ -136,6 +136,19 @@ export function step(world, dt = STEP) {
   }
 }
 
+/** Run a computer-vs-computer world on until the armies have been fighting for a few seconds. Returns where. */
+export function skipToBattle(world, fightFor = 4, limit = 400) {
+  let x = world.width / 2, until = limit;
+  while (!world.over && world.t < until) {
+    step(world);
+    const hit = world.events.find((e) => e.type === 'hit');
+    if (!hit) continue;
+    x = hit.x;
+    if (until === limit) until = Math.min(limit, world.t + fightFor);
+  }
+  return x;
+}
+
 export function countUnits(world, faction, type) {
   let n = 0;
   for (const u of world.units) if (u.faction === faction && u.state !== 'dead' && (!type || u.type === type)) n++;
