@@ -1,6 +1,10 @@
 # Release 7: the campaign road
 
-Status: waiting for Oli's approval, 2026-12-31.
+Status: approved by Oli in chat, 2026-12-31, with three graphics improvements added:
+- **A look for each region** (misty woods, stormy iron hills, glowing swamp, snowy peaks at dawn), used in Skirmish
+  too, by warband.
+- **Clearer soldiers:** lighter bodies and a thin bright edge, so a melee is readable.
+- **Base health bars** that are not hidden behind the counters or off the top of the screen.
 
 ## Why
 Oli puts the game down because there is nothing to aim for. The campaign gives a visible goal (the Dark Tower at

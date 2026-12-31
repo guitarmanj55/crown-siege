@@ -1,7 +1,7 @@
 // The world: map, factions, units, and the fixed-step update. Pure: no DOM, no timers.
 import { FACTIONS, UNIT_TYPES } from './factions.js';
 import { stepEconomy, spawnUnit, stepWorker, stepLeaving } from './economy.js';
-import { stepCombat, buildIndex } from './combat.js';
+import { stepCombat, buildIndex, SIEGE_START } from './combat.js';
 import { stepSoldier } from './orders.js';
 import { stepSpells } from './spells.js';
 import { stepAI, createAI } from './ai.js';
@@ -40,15 +40,17 @@ function createFaction(id, opts) {
   const def = FACTIONS[id];
   const side = sideMap(def.dir);
   const boons = (opts.boons && opts.boons[id]) || {};
+  const start = (opts.start && opts.start[id]) || {};
   return {
     id,
     dir: def.dir,
-    gold: (opts.gold ?? 150) + (boons.startGold || 0),
-    mana: opts.mana ?? 30,
+    gold: (start.gold ?? opts.gold ?? 150) + (boons.startGold || 0),
+    mana: start.mana ?? opts.mana ?? 30,
     stance: 'defend',
     queue: [],
     spellCd: { lightning: 0 },
-    keep: { arrows: 0, drill: 0, armour: 0 }, // upgrades bought this battle
+    keep: { arrows: 0, drill: 0, armour: 0, ...start.keep }, // upgrades bought this battle
+    locked: new Set((opts.locked && opts.locked[id]) || []), // unit types, 'lightning' and 'keep' it may not use
     incomeMul: boons.income ?? 1,
     spellCdMul: boons.spellCd ?? 1,
     buildingHpMul: boons.buildingHp ?? 1,
@@ -61,6 +63,8 @@ function createFaction(id, opts) {
 /**
  * opts: { seed, warband (default: picked by the seed when the computer plays the Horde), ai: { kingdom?: 'easy'|'normal'|'hard', horde?: ... }, workers, gold, mana,
  *   boons: { kingdom?: { startGold, income, spellCd, buildingHp } } } (boons: the player's shop upgrades, as multipliers)
+ * For campaign battles: start: { [faction]: { gold, mana, workers, army: { type: n }, keep: { armour: 1 } } }, locked: { [faction]: [...] },
+ *   raids: [{ t, n }] (instead of the difficulty's one), siegeStart (s), tune (overrides the Horde's DIFFICULTY values)
  */
 export function createWorld(opts = {}) {
   const world = {
@@ -83,6 +87,8 @@ export function createWorld(opts = {}) {
     warband: null,
     over: false,
     siege: false,
+    siegeStart: opts.siegeStart ?? SIEGE_START,
+    raids: opts.raids ?? null,
   };
   if (opts.ai && opts.ai.horde) {
     // Its own rng, so naming the warband doesn't shift the battle's other rolls.
@@ -93,9 +99,14 @@ export function createWorld(opts = {}) {
     const hp = Math.round(BUILDING_HP * f.buildingHpMul);
     world.buildings[id] = { faction: id, x: f.buildingX, halfW: 70, hp, maxHp: hp, cd: 0, hitT: 0 };
     const diff = opts.ai && opts.ai[id];
-    if (diff) f.ai = createAI(world, id, diff);
-    const workers = opts.workers ?? 3;
+    if (diff) f.ai = createAI(world, id, diff, id === 'horde' ? opts.tune : undefined);
+    const start = (opts.start && opts.start[id]) || {};
+    const workers = start.workers ?? opts.workers ?? 3;
     for (let i = 0; i < workers; i++) spawnUnit(world, id, 'worker');
+    let slot = 0;
+    for (const [type, n] of Object.entries(start.army || {})) {
+      for (let i = 0; i < n; i++) spawnUnit(world, id, type, f.defendX - f.dir * ((slot++ % 8) * 18));
+    }
   }
   world.events.length = 0;
   return world;

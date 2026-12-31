@@ -25,6 +25,7 @@ export function trainBlock(world, faction, type) {
   const f = world.factions[faction];
   const s = STATS[type];
   if (!s) return 'unknown';
+  if (f.locked.has(type)) return 'locked';
   if (f.queue.length >= QUEUE_MAX) return 'queue';
   if (popUsed(world, faction) + s.pop > POP_CAP) return 'pop';
   if (f.gold < s.cost.gold) return 'gold';

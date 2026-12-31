@@ -12,7 +12,7 @@ export const SIEGE_START = 480;
 export const SIEGE_RAMP = 120; // seconds for each extra +100% damage to buildings
 
 export function siegeMul(world) {
-  return world.t < SIEGE_START ? 1 : 1 + (world.t - SIEGE_START) / SIEGE_RAMP;
+  return world.t < world.siegeStart ? 1 : 1 + (world.t - world.siegeStart) / SIEGE_RAMP;
 }
 
 /** Per faction, the units that can be hit (alive, outside), sorted by x. */
@@ -238,7 +238,7 @@ function stepBuildings(world, dt) {
 }
 
 export function stepCombat(world, dt) {
-  if (!world.siege && world.t >= SIEGE_START) {
+  if (!world.siege && world.t >= world.siegeStart) {
     world.siege = true;
     world.events.push({ type: 'siege', x: world.width / 2 });
   }

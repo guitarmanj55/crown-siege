@@ -16,11 +16,11 @@ export const DIFFICULTY = {
 
 const SPARE_GOLD = 300; // kept back for soldiers when buying keep upgrades
 
-export function createAI(world, faction, difficulty) {
-  const d = DIFFICULTY[difficulty] || DIFFICULTY.normal;
+export function createAI(world, faction, difficulty, tune) {
+  const d = { ...(DIFFICULTY[difficulty] || DIFFICULTY.normal), ...tune };
   const band = (faction === 'horde' && WARBANDS[world.warband]) || BALANCED;
   world.factions[faction].incomeMul *= d.income * band.income;
-  return { difficulty, d, band, timer: 0, raided: false };
+  return { difficulty, d, band, timer: 0, raids: 0 };
 }
 
 /** Rough fighting strength: cost-weighted, scaled by remaining health. */
@@ -121,11 +121,12 @@ function chooseUpgrade(world, faction) {
   if (pick && f.gold >= cost + SPARE_GOLD) buyKeepUpgrade(world, faction, pick);
 }
 
-/** One small early raid on the player's miners. Not against another computer (the menu battle). */
+/** Small raids on the player's miners: the difficulty's early one, or the battle's own list. Not against another computer (the menu battle). */
 function launchRaid(world, faction, ai) {
-  if (ai.raided || world.t < ai.d.raid.t || world.factions[enemyOf(faction)].ai) return;
-  ai.raided = true;
-  for (let i = 0; i < ai.d.raid.n; i++) spawnUnit(world, faction, 'ranged').raid = true;
+  const raid = (world.raids || [ai.d.raid])[ai.raids];
+  if (!raid || world.t < raid.t || world.factions[enemyOf(faction)].ai) return;
+  ai.raids++;
+  for (let i = 0; i < raid.n; i++) spawnUnit(world, faction, 'ranged').raid = true;
   world.events.push({ type: 'raid', faction, x: world.factions[faction].buildingX });
 }
 

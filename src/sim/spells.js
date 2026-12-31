@@ -7,6 +7,7 @@ export function spellBlock(world, faction, spell) {
   const def = SPELLS[spell];
   const f = world.factions[faction];
   if (!def) return 'unknown';
+  if (f.locked.has(spell)) return 'locked';
   if (world.over) return 'over';
   if (f.spellCd[spell] > 0) return 'cooldown';
   if (f.mana < def.mana) return 'mana';

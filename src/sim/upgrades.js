@@ -14,6 +14,7 @@ export function upgradeBlock(world, faction, id) {
   const up = KEEP_UPGRADES[id];
   if (!up) return 'unknown';
   const f = world.factions[faction];
+  if (f.locked.has('keep')) return 'locked';
   const cost = up.costs[f.keep[id]];
   if (cost === undefined) return 'max';
   return f.gold < cost ? 'gold' : '';

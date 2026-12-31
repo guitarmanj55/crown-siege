@@ -71,6 +71,7 @@ export function defaultProgress() {
     streak: { last: '', days: 0, best: 0 },
     totals: { games: 0, wins: 0, kills: 0, spellKills: 0, giants: 0, quests: 0 },
     achieved: [],
+    campaign: { stars: {} }, // battle id -> stars earned (see campaign.js)
   };
 }
 
@@ -135,13 +136,15 @@ export function summarize(world, player, difficulty) {
 /**
  * Pay out a finished battle: the battle's crowns, the daily bonus, daily quests and achievements.
  * Call after recordResult (achievements read the win record). Returns the lines for the end screen.
+ * battle: the battle's own lines instead of the Skirmish reward (campaign battles pay by the star).
  */
-export function applyGame(save, s, now) {
+export function applyGame(save, s, now, battle) {
   refreshDaily(save, now);
   const lines = [];
   const pay = (text, crowns, kind) => { save.crowns += crowns; lines.push({ text, crowns, kind }); };
   const r = GAME_REWARD[s.difficulty] || GAME_REWARD.normal;
-  pay(s.won ? 'Victory' : 'Battle fought', s.won ? r.win : r.loss, 'game');
+  if (battle) for (const l of battle) pay(l.text, l.crowns, l.kind);
+  else pay(s.won ? 'Victory' : 'Battle fought', s.won ? r.win : r.loss, 'game');
 
   // Streak: the first battle of a day keeps it going (or starts again) and pays the bonus.
   const day = dayKey(now);
