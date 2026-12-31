@@ -116,15 +116,19 @@ h2 { font-size: 26px; }
 .stats dt { color: var(--muted); text-align: right; }
 .stats dd { margin: 0; text-align: left; font-variant-numeric: tabular-nums; }
 
-#title { background: linear-gradient(90deg, rgba(10, 8, 20, 0.55), rgba(10, 8, 20, 0.1) 60%); justify-items: start; }
-#title .panel { margin-left: 2%; }
+/* Equal space top and bottom, so the home bar's inset doesn't lift the panel off centre. */
+#title { padding-top: calc(10px + max(var(--t), var(--b))); padding-bottom: calc(10px + max(var(--t), var(--b))); }
 /* Landscape phones: brand on the left, controls on the right, so the panel stays short. */
-.titlePanel { display: grid; gap: 10px 22px; align-items: center; }
+.titlePanel { display: grid; gap: 10px 22px; }
+.titlePanel .controls { display: grid; gap: 8px; }
+.titlePanel .controls > * { margin: 0; }
 .titlePanel .record { margin-top: 6px; }
 .titlePanel .tag { margin-bottom: 0; }
 .titlePanel .big { width: 100%; }
 @media (orientation: landscape) and (max-height: 500px) {
   .titlePanel { grid-template-columns: 1fr auto; width: min(600px, 100%); text-align: left; padding: 14px 20px; }
+  .titlePanel .brand { display: flex; flex-direction: column; }
+  .titlePanel .meta { margin-top: auto; } /* Quests and Shop line up with the bottom row of controls */
   .titlePanel h1 { font-size: 34px; line-height: 1.05; }
   .titlePanel .diff, .titlePanel .row { justify-content: stretch; }
   .titlePanel .diff button, .titlePanel .row .small { flex: 1; padding: 0 10px; white-space: nowrap; }
