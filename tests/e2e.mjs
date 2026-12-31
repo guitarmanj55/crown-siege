@@ -79,6 +79,62 @@ async function baseFlash(page, { check }) {
   }
 }
 
+// A battle by touch: the warband's name, the keep's upgrades in the bar, and the sell switch.
+async function battleBar(page, { check }) {
+  for (const [width, height, side, bottom] of [[874, 402, 62, 21], [667, 375, 0, 0]]) {
+    const at = `battle ${width}x${height}`;
+    const shot = (n) => page.screenshot({ path: fileURLToPath(new URL(`../../e2e-kit/out/crown-siege/battle-${n}-${width}.png`, import.meta.url)) });
+    const tap = async (s) => { const b = await page.locator(s).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(120); };
+    // Buttons big enough, inside the safe area, and the two groups apart.
+    const fits = () => page.evaluate(([s, b]) => {
+      const bad = [];
+      const btns = [...document.querySelectorAll('#hud .bottom button')].filter((e) => e.getClientRects().length);
+      for (const e of btns) {
+        const q = e.getBoundingClientRect(), n = e.getAttribute('aria-label') || e.textContent;
+        if (q.width < 43.9 || q.height < 43.9) bad.push('small: ' + n);
+        if (q.left < s || q.right > innerWidth - s || q.bottom > innerHeight - b) bad.push('outside: ' + n);
+        if (e.classList.contains('upBtn')) for (const c of e.querySelectorAll('b, .desc')) if (c.scrollWidth > e.clientWidth - 12) bad.push('cut: ' + c.textContent);
+      }
+      const left = btns.filter((e) => !e.closest('#cmds')).map((e) => e.getBoundingClientRect().right);
+      const right = btns.filter((e) => e.closest('#cmds')).map((e) => e.getBoundingClientRect().left);
+      if (Math.max(...left) > Math.min(...right)) bad.push('groups overlap');
+      return bad;
+    }, [side, bottom]);
+    await page.setViewportSize({ width, height });
+    await page.evaluate(([s, b]) => { for (const [k, v] of [['--l', s], ['--r', s], ['--b', b]]) document.documentElement.style.setProperty(k, v + 'px'); }, [side, bottom]);
+    await page.waitForTimeout(150);
+    await tap('#playBtn');
+    await page.waitForTimeout(400);
+    check(`${at}: the warband is named`, /Goblin Swarm|Iron Brutes|Shaman Circle|Troll Host/.test(await page.locator('#news').innerText()));
+    let bad = await fits();
+    check(`${at}: training buttons fit`, bad.length === 0, bad.join('; '));
+    await shot('train');
+    const keepAt = await page.evaluate(() => { const { world: w, cam } = window.__crown; w.factions.kingdom.gold = 1000; return [(w.buildings.kingdom.x - cam.x) * cam.scale, cam.groundY - 90 * cam.scale]; });
+    await page.touchscreen.tap(...keepAt);
+    await page.waitForTimeout(150);
+    check(`${at}: a tap on the keep opens the upgrades`, await page.locator('#keepBar').isVisible() && !(await page.locator('#train').isVisible()));
+    await tap('.upBtn >> nth=0');
+    check(`${at}: buying an upgrade works`, await page.evaluate(() => window.__crown.world.factions.kingdom.keep.arrows === 1));
+    bad = await fits();
+    check(`${at}: upgrade buttons fit`, bad.length === 0, bad.join('; '));
+    await shot('keep');
+    await tap('.unitBtn.close');
+    check(`${at}: closing brings the units back`, await page.locator('#train').isVisible());
+    await tap('.unitBtn.sell');
+    const miners = () => page.evaluate(() => window.__crown.world.units.filter((u) => u.faction === 'kingdom' && u.type === 'worker' && !u.leaving).length);
+    const before = await miners();
+    await tap('#train .unitBtn >> nth=0');
+    check(`${at}: selling sends a miner home`, (await miners()) === before - 1);
+    await shot('sell');
+    await tap('.unitBtn.sell');
+    await tap('#train .unitBtn >> nth=0');
+    check(`${at}: then training works again`, await page.evaluate(() => window.__crown.world.factions.kingdom.queue.length === 1));
+    await tap('#pauseBtn'); await tap('#quitBtn');
+  }
+  await page.evaluate(() => document.documentElement.removeAttribute('style'));
+  await page.setViewportSize({ width: 402, height: 874 });
+}
+
 await runPhoneCheck({
   name: 'crown-siege',
   appDir: fileURLToPath(new URL('..', import.meta.url)),
@@ -87,5 +143,6 @@ await runPhoneCheck({
     await baseFlash(page, ctx);
     await titleBattle(page, ctx);
     await titleLandscape(page, ctx);
+    await battleBar(page, ctx);
   },
 });

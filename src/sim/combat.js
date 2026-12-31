@@ -1,5 +1,6 @@
 // Targeting, melee and ranged attacks, projectiles, damage, and the buildings' own arrows.
-import { STATS, enemyOf } from './factions.js';
+import { STATS, enemyOf, versus } from './factions.js';
+import { arrowMul } from './upgrades.js';
 
 export const ATTACK_ANIM = 0.6; // seconds a swing or throw takes to play
 export const HIT_AT = 0.3; // seconds into the swing when the blow lands or the missile leaves
@@ -66,7 +67,8 @@ export function unitsNear(world, faction, cx, r) {
 
 export function damageUnit(world, target, amount, byFaction, ignoreArmor = false) {
   if (target.state === 'dead') return;
-  const armor = ignoreArmor ? 0 : STATS[target.type].armor;
+  const forged = target.type === 'worker' ? 0 : world.factions[target.faction].keep.armour;
+  const armor = ignoreArmor ? 0 : STATS[target.type].armor + forged;
   const dmg = Math.max(1, amount - armor);
   target.hp -= dmg;
   target.hitT = 0.15;
@@ -133,15 +135,22 @@ function resolveHit(world, u) {
   if (s.projectile) {
     fire(world, u.faction, u.x, -34, t, null, s.damage, missileKind(s), u.type);
   } else if (Math.abs(t.x - u.x) <= s.range + 24) {
-    damageUnit(world, t, s.damage, u.faction);
+    damageUnit(world, t, s.damage * versus(u.type, t.type), u.faction);
     world.events.push({ type: 'hit', faction: u.faction, unit: u.type, x: (t.x + u.x) / 2, z: t.z });
     if (s.splash) {
-      for (const v of unitsNear(world, foe, t.x, s.splash)) {
-        if (v !== t && v.state !== 'dead') damageUnit(world, v, s.damage * s.splashMul, u.faction);
+      for (const v of splashed(world, foe, t.x, s, t)) {
+        damageUnit(world, v, s.damage * s.splashMul * versus(u.type, v.type), u.faction);
       }
       world.events.push({ type: 'stomp', faction: u.faction, x: t.x });
     }
   }
+}
+
+/** Who else a splash at x reaches: nearest first, and only so many, as troops bunch up in the one lane. */
+function splashed(world, foe, x, s, target) {
+  const near = unitsNear(world, foe, x, s.splash).filter((u) => u !== target && u.state !== 'dead');
+  near.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+  return near.slice(0, s.splashMax);
 }
 
 function missileKind(s) { return s.magic ? 'orb' : 'missile'; }
@@ -182,7 +191,7 @@ function stepProjectiles(world, dt) {
       if (p.building) damageBuilding(world, world.buildings[foe], p.dmg);
       else if (p.kind === 'orb') blast(world, p, tgt);
       else if (tgt) {
-        damageUnit(world, tgt, p.dmg, p.faction);
+        damageUnit(world, tgt, p.dmg * versus(p.from, tgt.type), p.faction);
         world.events.push({ type: 'hit', faction: p.faction, unit: p.from, x: tgt.x, z: tgt.z, missile: true });
       }
       if (p.kind === 'orb' && p.building) world.events.push({ type: 'blast', faction: p.faction, x: p.lastX, y: -60, hits: 0 });
@@ -199,10 +208,9 @@ function blast(world, p, tgt) {
   const foe = enemyOf(p.faction);
   const x = p.lastX;
   let hits = 0;
-  if (tgt) { damageUnit(world, tgt, p.dmg, p.faction, true); hits++; }
-  for (const u of unitsNear(world, foe, x, s.splash)) {
-    if (u === tgt || u.state === 'dead') continue;
-    damageUnit(world, u, p.dmg * s.splashMul, p.faction, true);
+  if (tgt) { damageUnit(world, tgt, p.dmg * versus(p.from, tgt.type), p.faction, true); hits++; }
+  for (const u of splashed(world, foe, x, s, tgt)) {
+    damageUnit(world, u, p.dmg * s.splashMul * versus(p.from, u.type), p.faction, true);
     hits++;
   }
   world.events.push({ type: 'blast', faction: p.faction, x, y: -10, hits });
@@ -223,7 +231,7 @@ function stepBuildings(world, dt) {
     const targets = unitsNear(world, foe, b.x, KEEP_RANGE + b.halfW);
     for (let i = 0; i < shots; i++) {
       const tt = targets.length ? targets[(i * 7 + Math.floor(world.t)) % targets.length] : t;
-      fire(world, id, b.x + world.factions[id].dir * 20, -150, tt, null, KEEP_DAMAGE, 'arrow', 'keep');
+      fire(world, id, b.x + world.factions[id].dir * 20, -150, tt, null, KEEP_DAMAGE * arrowMul(world.factions[id]), 'arrow', 'keep');
     }
     b.cd = KEEP_COOLDOWN;
   }

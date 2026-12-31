@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { WARBANDS } from '../src/sim/warbands.js';
 import { createWorld, step, STEP } from '../src/sim/world.js';
 import { spawnUnit } from '../src/sim/economy.js';
 import { castSpell } from '../src/sim/spells.js';
@@ -115,7 +116,7 @@ test('boons reach the sim: starting gold, keep health, mining income and lightni
   assert.ok(Math.abs(w.factions.kingdom.spellCd.lightning - SPELLS.lightning.cooldown * 0.8) < 1e-9);
   // The Horde AI's own income multiplier stacks on top of 1 and is untouched by the player's boons.
   const a = createWorld({ boons, ai: { horde: 'hard' } });
-  assert.equal(a.factions.horde.incomeMul, 1.2);
+  assert.equal(a.factions.horde.incomeMul, 1.2 * WARBANDS[a.warband].income);
   assert.equal(a.factions.kingdom.incomeMul, 1.1);
 });
 

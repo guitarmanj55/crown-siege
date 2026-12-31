@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, step, skipToBattle, countUnits, STEP } from '../src/sim/world.js';
-import { train, trainBlock, popUsed, spawnUnit, dismissWorker, workerCount, POP_CAP } from '../src/sim/economy.js';
+import { train, trainBlock, popUsed, spawnUnit, sellUnit, sellableCount, POP_CAP } from '../src/sim/economy.js';
 import { setStance } from '../src/sim/orders.js';
 import { castSpell, spellBlock } from '../src/sim/spells.js';
 import { SPELLS, STATS } from '../src/sim/factions.js';
@@ -48,21 +48,18 @@ test('sending a miner home frees its population place and refunds gold', () => {
   w.factions.kingdom.gold = STATS.worker.cost.gold;
   assert.ok(train(w, 'kingdom', 'worker'));
   assert.equal(popUsed(w, 'kingdom'), 4);
-  assert.ok(dismissWorker(w, 'kingdom'));
+  assert.ok(sellUnit(w, 'kingdom', 'worker'));
   assert.equal(w.factions.kingdom.queue.length, 0);
   assert.equal(w.factions.kingdom.gold, STATS.worker.cost.gold);
-  // Then a living miner walks home: its place is free at once, and it leaves the world at the keep.
-  w.factions.kingdom.gold = 0;
+  // Then a living miner walks home: its place is free at once, and it is paid for at the keep.
   run(w, 5);
-  const before = w.factions.kingdom.gold;
-  assert.ok(dismissWorker(w, 'kingdom'));
-  assert.equal(workerCount(w, 'kingdom'), 2);
+  assert.ok(sellUnit(w, 'kingdom', 'worker'));
+  assert.equal(sellableCount(w, 'kingdom', 'worker'), 2);
   assert.equal(popUsed(w, 'kingdom'), 2);
-  assert.equal(w.factions.kingdom.gold, before + STATS.worker.cost.gold / 2);
   run(w, 20);
   assert.equal(countUnits(w, 'kingdom', 'worker'), 2);
-  assert.ok(dismissWorker(w, 'kingdom') && dismissWorker(w, 'kingdom'));
-  assert.equal(dismissWorker(w, 'kingdom'), false);
+  assert.ok(sellUnit(w, 'kingdom', 'worker') && sellUnit(w, 'kingdom', 'worker'));
+  assert.equal(sellUnit(w, 'kingdom', 'worker'), false);
 });
 
 test('garrison hides the army in the keep while workers keep mining; defend holds the line; attack marches', () => {
@@ -218,7 +215,7 @@ test('a mage orb ignores armour and splashes the foes around its target', () => 
   setStance(w, 'horde', 'garrison');
   mage.cd = 0;
   run(w, 1.4);
-  assert.equal(knight.hp, knight.maxHp - STATS.mage.damage, 'full damage, armour ignored');
+  assert.equal(knight.hp, knight.maxHp - STATS.mage.damage * STATS.mage.vs.tank, 'full damage and its bonus, armour ignored');
   assert.ok(mate.hp < mate.maxHp, 'splash reached the neighbour');
   assert.equal(far.hp, far.maxHp);
 });

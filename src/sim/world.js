@@ -1,10 +1,11 @@
 // The world: map, factions, units, and the fixed-step update. Pure: no DOM, no timers.
 import { FACTIONS, UNIT_TYPES } from './factions.js';
-import { stepEconomy, spawnUnit, stepWorker } from './economy.js';
+import { stepEconomy, spawnUnit, stepWorker, stepLeaving } from './economy.js';
 import { stepCombat, buildIndex } from './combat.js';
 import { stepSoldier } from './orders.js';
 import { stepSpells } from './spells.js';
 import { stepAI, createAI } from './ai.js';
+import { WARBAND_IDS } from './warbands.js';
 
 export { POP_CAP, QUEUE_MAX, MANA_CAP } from './economy.js';
 
@@ -47,6 +48,7 @@ function createFaction(id, opts) {
     stance: 'defend',
     queue: [],
     spellCd: { lightning: 0 },
+    keep: { arrows: 0, drill: 0, armour: 0 }, // upgrades bought this battle
     incomeMul: boons.income ?? 1,
     spellCdMul: boons.spellCd ?? 1,
     buildingHpMul: boons.buildingHp ?? 1,
@@ -57,7 +59,7 @@ function createFaction(id, opts) {
 }
 
 /**
- * opts: { seed, ai: { kingdom?: 'easy'|'normal'|'hard', horde?: ... }, workers, gold, mana,
+ * opts: { seed, warband (default: picked by the seed when the computer plays the Horde), ai: { kingdom?: 'easy'|'normal'|'hard', horde?: ... }, workers, gold, mana,
  *   boons: { kingdom?: { startGold, income, spellCd, buildingHp } } } (boons: the player's shop upgrades, as multipliers)
  */
 export function createWorld(opts = {}) {
@@ -78,9 +80,14 @@ export function createWorld(opts = {}) {
     },
     buildings: {},
     winner: null,
+    warband: null,
     over: false,
     siege: false,
   };
+  if (opts.ai && opts.ai.horde) {
+    // Its own rng, so naming the warband doesn't shift the battle's other rolls.
+    world.warband = opts.warband ?? WARBAND_IDS[Math.floor(mulberry32((opts.seed ?? 1) ^ 0x5eed)() * WARBAND_IDS.length)];
+  }
   for (const id of ['kingdom', 'horde']) {
     const f = world.factions[id];
     const hp = Math.round(BUILDING_HP * f.buildingHpMul);
@@ -109,7 +116,8 @@ export function step(world, dt = STEP) {
     if (u.state === 'dead') { u.deadT += dt; continue; }
     if (u.cd > 0) u.cd -= dt;
     if (u.hitT > 0) u.hitT -= dt;
-    if (u.type === 'worker') stepWorker(world, u, dt);
+    if (u.leaving) stepLeaving(world, u, dt);
+    else if (u.type === 'worker') stepWorker(world, u, dt);
     else stepSoldier(world, u, dt);
   }
   stepCombat(world, dt);

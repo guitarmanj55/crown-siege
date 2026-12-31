@@ -17,6 +17,26 @@ export function setStance(world, faction, stance) {
   return true;
 }
 
+/** A raider heads for the nearest miner, stopping only for soldiers in its face. False once there are none left. */
+function stepRaider(world, u, dt) {
+  const s = STATS[u.type];
+  const foe = enemyOf(u.faction);
+  let miner = null, md = Infinity, guard = null, gd = 90;
+  for (const v of world.index[foe]) {
+    if (v.state === 'dead') continue;
+    const d = Math.abs(v.x - u.x);
+    if (v.type === 'worker') { if (d < md) { md = d; miner = v; } } else if (d < gd) { gd = d; guard = v; }
+  }
+  if (!miner) return false;
+  const t = guard || miner;
+  const dx = t.x - u.x;
+  if (Math.abs(dx) <= s.range) {
+    u.facing = dx >= 0 ? 1 : -1;
+    if (!startAttack(u, t)) u.state = 'idle';
+  } else moveToward(u, t.x - Math.sign(dx) * s.range * 0.8, s.speed, dt);
+  return true;
+}
+
 export function stepSoldier(world, u, dt) {
   const f = world.factions[u.faction];
   const s = STATS[u.type];
@@ -24,6 +44,11 @@ export function stepSoldier(world, u, dt) {
   const dir = f.dir;
 
   if (advanceAttack(world, u, dt)) return;
+
+  if (u.raid) {
+    if (stepRaider(world, u, dt)) return;
+    u.raid = false; // the miners are gone: back to the army
+  }
 
   if (f.stance === 'garrison') {
     if (u.inside) {

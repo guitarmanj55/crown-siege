@@ -1,29 +1,33 @@
 // Computer opponent: build order, composition, when to attack, when to fall back, and lightning.
 import { STATS, SPELLS, enemyOf } from './factions.js';
-import { train, trainBlock, popUsed, POP_CAP } from './economy.js';
+import { train, trainBlock, popUsed, spawnUnit, POP_CAP } from './economy.js';
 import { setStance } from './orders.js';
 import { castSpell } from './spells.js';
 import { unitsNear } from './combat.js';
+import { BALANCED, WARBANDS } from './warbands.js';
+import { KEEP_UPGRADES, upgradeBlock, buyKeepUpgrade } from './upgrades.js';
 
+// raid: n goblins set out for the player's miners at t seconds (about 40 s of walking).
 export const DIFFICULTY = {
-  easy: { think: 1.6, workers: 4, income: 0.8, attackRatio: 1.7, minAttack: 8, retreatRatio: 0.7, spellCluster: 0, firstAttack: 210 },
-  normal: { think: 0.8, workers: 6, income: 1.0, attackRatio: 1.25, minAttack: 6, retreatRatio: 0.55, spellCluster: 6, firstAttack: 150 },
-  hard: { think: 0.4, workers: 8, income: 1.2, attackRatio: 1.0, minAttack: 6, retreatRatio: 0.45, spellCluster: 4, firstAttack: 100 },
+  easy: { think: 1.6, workers: 4, income: 0.8, attackRatio: 1.7, minAttack: 8, retreatRatio: 0.7, spellCluster: 0, firstAttack: 210, raid: { t: 45, n: 1 } },
+  normal: { think: 0.8, workers: 6, income: 1.0, attackRatio: 1.25, minAttack: 6, retreatRatio: 0.55, spellCluster: 6, firstAttack: 150, raid: { t: 25, n: 2 } },
+  hard: { think: 0.4, workers: 8, income: 1.2, attackRatio: 1.0, minAttack: 6, retreatRatio: 0.45, spellCluster: 4, firstAttack: 100, raid: { t: 20, n: 3 } },
 };
 
-const MIX = { melee: 0.36, ranged: 0.28, tank: 0.14, mage: 0.12, giant: 0.1 };
+const SPARE_GOLD = 300; // kept back for soldiers when buying keep upgrades
 
 export function createAI(world, faction, difficulty) {
   const d = DIFFICULTY[difficulty] || DIFFICULTY.normal;
-  world.factions[faction].incomeMul *= d.income;
-  return { difficulty, d, timer: 0 };
+  const band = (faction === 'horde' && WARBANDS[world.warband]) || BALANCED;
+  world.factions[faction].incomeMul *= d.income * band.income;
+  return { difficulty, d, band, timer: 0, raided: false };
 }
 
 /** Rough fighting strength: cost-weighted, scaled by remaining health. */
 export function armyValue(world, faction) {
   let v = 0;
   for (const u of world.units) {
-    if (u.faction !== faction || u.type === 'worker' || u.state === 'dead') continue;
+    if (u.faction !== faction || u.type === 'worker' || u.state === 'dead' || u.leaving) continue;
     const s = STATS[u.type];
     v += (s.cost.gold + s.cost.mana * 1.5) * (0.4 + 0.6 * (u.hp / u.maxHp));
   }
@@ -51,7 +55,7 @@ function chooseBuild(world, faction, ai) {
   let worst = Infinity;
   for (const t of ['melee', 'ranged', 'tank', 'mage', 'giant']) {
     const share = army ? c[t] / army : 0;
-    const gap = share - MIX[t];
+    const gap = share - ai.band.mix[t];
     if (gap < worst) { worst = gap; pick = t; }
   }
   // Cheap opener: get a few grunts out before saving for brutes.
@@ -82,7 +86,7 @@ function chooseStance(world, faction, ai) {
   }
   if (f.stance === 'garrison' && (near === 0 || mine >= theirs * 0.6)) setStance(world, faction, 'defend');
   if (near > 0) return; // deal with raiders at home first
-  const ready = world.t >= ai.d.firstAttack && armyCount >= ai.d.minAttack && mine >= theirs * ai.d.attackRatio;
+  const ready = world.t >= ai.d.firstAttack * ai.band.attackDelay && armyCount >= ai.d.minAttack + ai.band.minArmy && mine >= theirs * ai.d.attackRatio;
   if (ready || (maxed && armyCount > 0)) setStance(world, faction, 'attack');
 }
 
@@ -106,12 +110,33 @@ function chooseSpell(world, faction, ai) {
   if (best >= need) castSpell(world, faction, 'lightning', bestX);
 }
 
+/** Spare gold goes on the cheapest keep upgrade left. */
+function chooseUpgrade(world, faction) {
+  const f = world.factions[faction];
+  let pick = null, cost = Infinity;
+  for (const id in KEEP_UPGRADES) {
+    const c = KEEP_UPGRADES[id].costs[f.keep[id]];
+    if (!upgradeBlock(world, faction, id) && c < cost) { cost = c; pick = id; }
+  }
+  if (pick && f.gold >= cost + SPARE_GOLD) buyKeepUpgrade(world, faction, pick);
+}
+
+/** One small early raid on the player's miners. Not against another computer (the menu battle). */
+function launchRaid(world, faction, ai) {
+  if (ai.raided || world.t < ai.d.raid.t || world.factions[enemyOf(faction)].ai) return;
+  ai.raided = true;
+  for (let i = 0; i < ai.d.raid.n; i++) spawnUnit(world, faction, 'ranged').raid = true;
+  world.events.push({ type: 'raid', faction, x: world.factions[faction].buildingX });
+}
+
 export function stepAI(world, faction, dt) {
   const ai = world.factions[faction].ai;
   ai.timer -= dt;
   if (ai.timer > 0) return;
   ai.timer = ai.d.think;
+  launchRaid(world, faction, ai);
   chooseBuild(world, faction, ai);
+  chooseUpgrade(world, faction);
   chooseStance(world, faction, ai);
   chooseSpell(world, faction, ai);
 }

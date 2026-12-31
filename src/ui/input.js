@@ -2,7 +2,7 @@
 // (while aiming, the finger moves the strike marker and lifting it casts).
 import { toWorldX, centerOn, minimapToWorld } from '../render/camera.js';
 
-export function attachInput({ canvas, minimap, cam, getWorld, isActive, aim, onCast, onUnlock }) {
+export function attachInput({ canvas, minimap, cam, getWorld, isActive, aim, onCast, onTap, onUnlock }) {
   let drag = null;
 
   canvas.addEventListener('pointerdown', (e) => {
@@ -38,6 +38,8 @@ export function attachInput({ canvas, minimap, cam, getWorld, isActive, aim, onC
     cam.dragging = false;
     if (aim.active) {
       onCast(toWorldX(cam, e.clientX));
+    } else if (drag.moved < 10) {
+      onTap(e.clientX, e.clientY);
     } else if (performance.now() - drag.lastT < 80) {
       cam.vx = Math.max(-2500, Math.min(2500, drag.vx));
     }

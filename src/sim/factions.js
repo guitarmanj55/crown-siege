@@ -4,22 +4,23 @@
 export const UNIT_TYPES = ['worker', 'melee', 'ranged', 'tank', 'mage', 'giant'];
 
 // speed in world units/s, cooldown in s, range/aggro in world units, trainTime in s.
+// vs: damage multiplier against a unit type, before armour (the reason to mix an army; both sides alike).
 export const STATS = {
   worker: { hp: 60, armor: 0, speed: 62, damage: 0, range: 0, aggro: 0, cooldown: 1,
     cost: { gold: 50, mana: 0 }, pop: 1, trainTime: 3 },
-  melee: { hp: 130, armor: 1, speed: 52, damage: 14, range: 26, aggro: 210, cooldown: 1.0,
-    cost: { gold: 75, mana: 0 }, pop: 1, trainTime: 4 },
+  melee: { hp: 125, armor: 1, speed: 52, damage: 14, range: 26, aggro: 210, cooldown: 1.0,
+    cost: { gold: 65, mana: 0 }, pop: 1, trainTime: 3, vs: { giant: 2, mage: 1.6 } },
   ranged: { hp: 75, armor: 0, speed: 52, damage: 12, range: 230, aggro: 270, cooldown: 1.6,
-    cost: { gold: 100, mana: 0 }, pop: 1, trainTime: 5, projectile: true, projSpeed: 440 },
-  tank: { hp: 440, armor: 4, speed: 40, damage: 20, range: 30, aggro: 210, cooldown: 1.4,
-    cost: { gold: 150, mana: 40 }, pop: 2, trainTime: 7 },
-  // Mage: a slow fire orb that ignores armour and splashes the foes around its target.
-  mage: { hp: 70, armor: 0, speed: 48, damage: 22, range: 200, aggro: 260, cooldown: 2.6,
-    cost: { gold: 125, mana: 30 }, pop: 1, trainTime: 6, projectile: true, projSpeed: 300,
-    magic: true, splash: 48, splashMul: 0.6 },
-  // Giant: slow and huge; every blow also stomps the foes beside its target.
-  giant: { hp: 720, armor: 3, speed: 34, damage: 38, range: 34, aggro: 210, cooldown: 2.0,
-    cost: { gold: 250, mana: 80 }, pop: 3, trainTime: 10, splash: 44, splashMul: 0.5 },
+    cost: { gold: 100, mana: 0 }, pop: 1, trainTime: 5, projectile: true, projSpeed: 440, vs: { tank: 0.75 } },
+  tank: { hp: 440, armor: 5, speed: 40, damage: 20, range: 30, aggro: 210, cooldown: 1.4,
+    cost: { gold: 150, mana: 40 }, pop: 2, trainTime: 7, vs: { melee: 1.3 } },
+  // Mage: a slow fire orb that ignores armour, hits knights and brutes double, and splashes the foe beside its target.
+  mage: { hp: 80, armor: 0, speed: 48, damage: 22, range: 240, aggro: 260, cooldown: 2.6,
+    cost: { gold: 100, mana: 10 }, pop: 1, trainTime: 4.5, projectile: true, projSpeed: 300,
+    magic: true, splash: 48, splashMul: 0.6, splashMax: 1, vs: { tank: 2 } },
+  // Giant: slow and huge; every blow also stomps the two foes nearest its target.
+  giant: { hp: 720, armor: 3, speed: 34, damage: 34, range: 34, aggro: 210, cooldown: 2.0,
+    cost: { gold: 230, mana: 60 }, pop: 3, trainTime: 10, splash: 44, splashMul: 0.5, splashMax: 2 },
 };
 
 export const SPELLS = {
@@ -66,6 +67,12 @@ export const FACTIONS = {
     },
   },
 };
+
+/** Damage multiplier for an attacker of one type (or 'keep') against another. */
+export function versus(from, type) {
+  const s = STATS[from];
+  return (s && s.vs && s.vs[type]) || 1;
+}
 
 export function enemyOf(faction) {
   return faction === 'kingdom' ? 'horde' : 'kingdom';

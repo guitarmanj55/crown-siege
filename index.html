@@ -31,6 +31,7 @@
     </div>
     <div class="bottom">
       <div id="train" class="group"></div>
+      <div id="keepBar" class="group" hidden></div>
       <div id="cmds" class="group">
         <button type="button" class="cmd" data-stance="garrison" aria-label="Garrison">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 21V9h3V5h3v4h4V5h3v4h3v12h-6v-5a2 2 0 0 0-4 0v5z"/></svg>
@@ -50,6 +51,7 @@
         </button>
       </div>
     </div>
+    <div id="news" role="status" hidden><b></b><span></span></div>
     <div id="aimHint" hidden>Tap the battlefield to strike · tap ⚡ again to cancel</div>
   </div>
 
@@ -84,8 +86,11 @@
     <div class="panel wide">
       <h2>How to play</h2>
       <ul>
-        <li><b>Miners</b> dig gold and tend the crystal for mana. More miners, more gold. Miners and soldiers share one population of 40; tap the miner button with the red <b>−</b> to send one home (refunds 25 gold) and free a place for a soldier.</li>
-        <li><b>Footmen</b> are cheap. <b>Archers</b> shoot from behind. <b>Shield knights</b> soak blows and cost mana. <b>Battle wizards</b> hurl fire orbs that ignore armour and burst on groups; they are fragile, so keep them behind the line. <b>Stone golems</b> are slow, tough and stomp the foes beside their target, but cost 250 gold, 80 mana and 3 places.</li>
+        <li><b>Miners</b> dig gold and tend the crystal for mana. More miners, more gold. Miners and soldiers share one population of 40.</li>
+        <li><b>Sell</b>: tap the red <b>−</b>, then a unit, to send one home and free its place. It pays half its gold for the health it has left. Queued units are refunded in full.</li>
+        <li><b>Tap your keep</b> to spend gold on sharper arrows, faster training or tougher soldiers, for this battle.</li>
+        <li>Each battle the Horde brings one of four <b>warbands</b>, named at the start. Goblins raid your miners early, so train a soldier or two first.</li>
+        <li><b>Footmen</b> are cheap, and hit giants and mages hard. <b>Archers</b> are good all round but weaker against armour. <b>Shield knights</b> shrug off small blows and cut down light infantry. <b>Battle wizards</b> burn through armour, twice as hard against brutes, but are fragile. <b>Stone golems</b> are slow, very tough and stomp the foes beside their target, but take 3 places.</li>
         <li>Long stalemates end: after eight minutes the walls crack and buildings take more and more damage.</li>
         <li><b>Garrison</b> pulls the army into the keep (it heals there, and adds arrows). <b>Defend</b> holds the line. <b>Attack</b> marches on the tower.</li>
         <li><b>⚡ Lightning</b>: tap it, then tap the battlefield. Costs mana, then recharges.</li>

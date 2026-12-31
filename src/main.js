@@ -1,13 +1,15 @@
 // Crown Siege: wires the simulation, renderer, HUD, input and audio together.
 // The simulation runs at a fixed 60 Hz; the screen is redrawn every animation frame.
 import { createWorld, step, skipToBattle, STEP } from './sim/world.js';
-import { train, dismissWorker } from './sim/economy.js';
+import { train, sellUnit } from './sim/economy.js';
 import { setStance } from './sim/orders.js';
 import { castSpell, spellBlock } from './sim/spells.js';
+import { KEEP_UPGRADES, buyKeepUpgrade, upgradeBlock } from './sim/upgrades.js';
+import { WARBANDS } from './sim/warbands.js';
 import { UNIT_TYPES } from './sim/factions.js';
 import { drawScene } from './render/draw.js';
 import { createFx, fxEvent, updateFx, drawFx, drawFlash, burst } from './render/fx.js';
-import { createCamera, resizeCamera, updateCamera, centerOn, drawMinimap } from './render/camera.js';
+import { createCamera, resizeCamera, updateCamera, centerOn, drawMinimap, sx } from './render/camera.js';
 import { createHud } from './ui/hud.js';
 import { attachInput } from './ui/input.js';
 import { showScreen, renderTitle, renderEnd, renderSound, renderQuests, renderShop } from './ui/menus.js';
@@ -62,6 +64,9 @@ function startGame() {
   mode = 'playing';
   showScreen(null);
   resize(); // puts the ground back at its playing height; the minimap has a size only once the HUD is showing
+  hud.reset();
+  const band = WARBANDS[world.warband];
+  hud.say(band.name, band.hint, 7);
   sfx('horn');
 }
 
@@ -147,6 +152,7 @@ function handleEvents() {
       case 'stomp': sfx('stomp', v * 0.9); break;
       case 'blast': sfx('blast', v * 0.8); break;
       case 'spellCast': sfx('cast', v); break;
+      case 'raid': hud.say('Goblin raid', 'They are after your miners. Get a soldier out.'); sfx('horn'); break;
       case 'lightning': sfx('lightning', Math.max(0.4, v)); break;
     }
   }
@@ -206,6 +212,7 @@ function frame(now) {
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawScene(ctx, world, cam, clock, aim.active ? aim : null);
+  if (mode === 'playing' && !world.over && hud.mode !== 'keep') drawKeepHint();
   drawFx(ctx, fx, cam);
   drawFlash(ctx, fx, cam.w, cam.h);
 
@@ -224,10 +231,41 @@ function doTrain(type) {
   if (train(world, PLAYER, type)) sfx('click');
   else sfx('denied');
 }
-function doDismiss() {
+function doSell(type) {
   unlockAudio();
   if (mode !== 'playing' || world.over) return;
-  sfx(dismissWorker(world, PLAYER) ? 'click' : 'denied');
+  sfx(sellUnit(world, PLAYER, type) ? 'click' : 'denied');
+}
+function doUpgrade(id) {
+  unlockAudio();
+  if (mode !== 'playing') return;
+  if (!buyKeepUpgrade(world, PLAYER, id)) { sfx('denied'); return; }
+  sfx('coin');
+}
+function toggleKeep() {
+  if (mode !== 'playing' || world.over) return;
+  hud.setMode(hud.mode === 'keep' ? 'train' : 'keep');
+  sfx('click');
+}
+/** A tap on the battlefield: on the keep, it opens (or closes) the upgrades. */
+function tapField(x, y) {
+  const b = world.buildings[PLAYER];
+  const dx = Math.abs(x - sx(cam, b.x)), up = cam.groundY - y;
+  if (dx < 85 * cam.scale && up > -10 * cam.scale && up < 260 * cam.scale) toggleKeep();
+}
+/** A gold arrow over the keep while an upgrade can be bought. */
+function drawKeepHint() {
+  if (!Object.keys(KEEP_UPGRADES).some((id) => !upgradeBlock(world, PLAYER, id))) return;
+  const s = cam.scale, x = sx(cam, world.buildings[PLAYER].x);
+  if (x < -40 || x > cam.w + 40) return;
+  const y = cam.groundY - 190 * s + (reducedMotion.matches ? 0 : Math.sin(clock * 3) * 3 * s);
+  ctx.fillStyle = 'rgba(20,14,30,0.8)';
+  ctx.beginPath(); ctx.arc(x, y, 13 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffd34d';
+  ctx.beginPath();
+  ctx.moveTo(x, y - 8 * s); ctx.lineTo(x + 7 * s, y); ctx.lineTo(x + 2.5 * s, y); ctx.lineTo(x + 2.5 * s, y + 7 * s);
+  ctx.lineTo(x - 2.5 * s, y + 7 * s); ctx.lineTo(x - 2.5 * s, y); ctx.lineTo(x - 7 * s, y);
+  ctx.fill();
 }
 function doStance(s) {
   unlockAudio();
@@ -271,7 +309,9 @@ const shopHandlers = {
 
 const hud = createHud(PLAYER, {
   onTrain: doTrain,
-  onDismiss: doDismiss,
+  onSell: doSell,
+  onUpgrade: doUpgrade,
+  onTap: () => { unlockAudio(); sfx('click'); },
   onStance: doStance,
   onSpell: doSpell,
   onPause: () => { unlockAudio(); pause(); },
@@ -282,6 +322,7 @@ attachInput({
   getWorld: () => world,
   isActive: () => mode === 'playing',
   onCast: doCast,
+  onTap: tapField,
   onUnlock: unlockAudio,
 });
 
@@ -289,10 +330,12 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' || e.key === 'p') { if (mode === 'playing') pause(); else if (mode === 'paused') resume(); return; }
   if (mode !== 'playing') return;
   const i = '123456'.indexOf(e.key);
-  if (i >= 0) doTrain(UNIT_TYPES[i]);
+  if (i >= 0) { if (hud.mode === 'sell') doSell(UNIT_TYPES[i]); else doTrain(UNIT_TYPES[i]); }
   else if (e.key === 'g') doStance('garrison');
   else if (e.key === 'd') doStance('defend');
   else if (e.key === 'a') doStance('attack');
+  else if (e.key === 'u') toggleKeep();
+  else if (e.key === 'x') hud.setMode(hud.mode === 'sell' ? 'train' : 'sell');
   else if (e.key === 'l' || e.key === ' ') doSpell();
   else if (e.key === 'ArrowLeft') cam.vx = -900;
   else if (e.key === 'ArrowRight') cam.vx = 900;
@@ -350,7 +393,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 }
 
 // Debug hook for checks in the browser (not used by the game itself).
-window.__crown = { get world() { return world; }, get mode() { return mode; }, cam };
+window.__crown = { get world() { return world; }, get mode() { return mode; }, cam, hud };
 
 applyBanner();
 toTitle();
