@@ -7,14 +7,16 @@ import { fileURLToPath } from 'node:url';
 import { BATTLES, battleOptions, starsFor, lockedFor, TIME, KEEP } from '../src/campaign.js';
 import { defaultProgress, summarize } from '../src/progress.js';
 import { createWorld, step } from '../src/sim/world.js';
+import { STATS } from '../src/sim/factions.js';
 import { createPlayer } from './player.mjs';
 
 const [seeds = '16', which = '', child = ''] = process.argv.slice(2);
 const list = which ? which.split(',').map((n) => Number(n) - 1) : BATTLES.map((_, i) => i);
-const MIX = 'melee,ranged,mage,melee,tank,ranged,giant'.split(',');
+const MIX = 'melee,ranged,mage,melee,healer,tank,ranged,giant'.split(',');
 
 function fight(i) {
   if (process.env.TRY && which) Object.assign(BATTLES[i], JSON.parse(process.env.TRY));
+  if (process.env.STATS) for (const [t, o] of Object.entries(JSON.parse(process.env.STATS))) Object.assign(STATS[t], o);
   const save = defaultProgress();
   for (let k = 0; k < i; k++) save.campaign.stars[BATTLES[k].id] = 1;
   const locked = lockedFor(save);

@@ -63,16 +63,31 @@ export function fxEvent(fx, ev, cam, opts) {
       break;
     }
     case 'blast': {
-      const color = ev.faction === opts.player ? '#9fe0ff' : '#c6ff7a';
+      const color = ev.fire ? '#ffa03a' : ev.faction === opts.player ? '#9fe0ff' : '#c6ff7a';
+      if (ev.fire) burst(fx, ev.x, -14, 14, { color: '#ff6a2a', speed: 190, life: 0.6, size: 3.4, kind: 'ember' });
       burst(fx, ev.x, ev.y ?? -10, 16, { color, speed: 130, life: 0.5, size: 2.4 });
       burst(fx, ev.x, ev.y ?? -10, 4, { color: 'rgba(90,80,90,0.6)', speed: 40, life: 0.7, size: 5, g: -30, kind: 'dust' });
       fx.texts.push({ x: ev.x, y: 0, life: 0, max: 0.35, ring: true, color });
-      cam.shake = Math.max(cam.shake, 1.5);
+      cam.shake = Math.max(cam.shake, ev.fire ? 4 : 1.5);
       break;
     }
     case 'stomp':
       burst(fx, ev.x, -2, 7, { color: 'rgba(120,110,100,0.8)', speed: 70, life: 0.5, size: 4, g: -10, kind: 'dust', angle: -Math.PI / 2, spread: Math.PI });
       cam.shake = Math.max(cam.shake, 2.5);
+      break;
+    case 'heal':
+      burst(fx, ev.x, -14 + (ev.z || 0) * 0.55, 6, { color: ev.faction === opts.player ? '#ffe9a0' : '#a8ff7a', speed: 34, life: 0.9, size: 2.4, g: -50, spread: 1.6 });
+      break;
+    case 'power':
+      if (ev.power === 'slam') {
+        for (const d of [-60, 0, 60]) burst(fx, ev.x + d, -2, 9, { color: 'rgba(130,120,112,0.85)', speed: 110, life: 0.7, size: 5, g: 60, kind: 'dust' });
+        cam.shake = Math.max(cam.shake, 8);
+      } else if (ev.power !== 'storm') fx.texts.push({ x: ev.x, y: 0, life: 0, max: 0.6, ring: true, color: '#ff7a4a' });
+      break;
+    case 'bossDown':
+      fx.texts.push({ x: ev.x, y: -70, life: 0, max: 2, text: '+' + ev.amount, color: '#ffd34d' });
+      burst(fx, ev.x, -40, 30, { color: '#ffd34d', speed: 170, life: 1.1, size: 3, kind: 'ember' });
+      cam.shake = Math.max(cam.shake, 8);
       break;
     case 'siege':
       fx.texts.push({ x: ev.x, y: -120, life: 0, max: 3, text: 'The walls begin to crack…', color: '#ffb36a' });

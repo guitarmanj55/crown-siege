@@ -16,15 +16,16 @@ export const ARMIES = {
   footmen: { melee: 6, ranged: 1.5 },
   knights: { tank: 3, melee: 1, ranged: 1 },
   golems: { giant: 2, melee: 1, ranged: 1.5 },
+  clerics: { healer: 1, melee: 2, ranged: 2, mage: 1, tank: 1, giant: 1 },
 };
 const value = (t) => STATS[t].cost.gold + STATS[t].cost.mana * 1.5;
 function place(w, side, mix) {
   const k = BUDGET / Object.entries(mix).reduce((a, [t, n]) => a + n * value(t), 0);
   let spare = 0;
-  for (const t of ['giant', 'tank', 'melee', 'mage', 'ranged']) {
+  for (const t of ['giant', 'tank', 'bomber', 'melee', 'wolf', 'boulder', 'healer', 'mage', 'ranged']) {
     const want = (mix[t] || 0) * k + spare / value(t), n = Math.round(want);
     spare = (want - n) * value(t);
-    const back = { giant: 0, tank: 10, melee: 30, mage: 90, ranged: 120 }[t];
+    const back = { giant: 0, tank: 10, bomber: 20, melee: 30, wolf: 40, boulder: 90, healer: 100, mage: 90, ranged: 120 }[t];
     for (let i = 0; i < n; i++) spawnUnit(w, side, t, side === 'kingdom' ? 1420 - back - w.rng() * 60 : 1780 + back + w.rng() * 60);
   }
 }

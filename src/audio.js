@@ -6,7 +6,7 @@ let noiseBuf = null;
 let on = true;
 const last = {};
 
-const GAP = { clang: 60, thud: 70, twang: 70, whoosh: 80, coin: 90, death: 70, buildingHit: 160, spawn: 120 };
+const GAP = { clang: 60, thud: 70, twang: 70, whoosh: 80, coin: 90, death: 70, buildingHit: 160, spawn: 120, heal: 350, blast: 60 };
 
 export function unlockAudio() {
   if (!ac) {
@@ -121,6 +121,18 @@ export function sfx(name, vol = 1) {
     case 'orb':
       tone(420, 0.3, 'sine', 0.07 * v, 900);
       noise(0.2, 0.04 * v, 1500, 'bandpass', 2, 0, 3000);
+      break;
+    case 'heal':
+      tone(784, 0.18, 'sine', 0.05 * v, 880);
+      tone(1175, 0.28, 'sine', 0.04 * v, null, 0.08);
+      break;
+    case 'boom':
+      noise(0.5, 0.35 * v, 500, 'lowpass', 0.8, 0, 90);
+      tone(110, 0.4, 'sine', 0.3 * v, 35);
+      break;
+    case 'roar':
+      tone(130, 0.7, 'sawtooth', 0.11 * v, 62);
+      noise(0.6, 0.14 * v, 420, 'bandpass', 1.5, 0.03, 160);
       break;
     case 'cast':
       tone(300, 0.35, 'sine', 0.08 * v, 1200);

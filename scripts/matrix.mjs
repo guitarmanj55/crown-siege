@@ -15,6 +15,7 @@ const ARMIES = {
   footmen: 'melee,melee,ranged,melee,tank,melee,ranged',
   knights: 'tank,ranged,tank,ranged,melee',
   golems: 'giant,ranged,melee,ranged',
+  clerics: 'melee,ranged,mage,healer,melee,tank,ranged,giant',
 };
 const jobs = Object.keys(ARMIES).flatMap((a) => WARBAND_IDS.map((b) => [a, b]));
 const out = {};

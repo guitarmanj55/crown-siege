@@ -151,7 +151,7 @@ async function battleBar(page, { check }) {
 async function barracks(page, { check }) {
   const tap = async (s) => { const b = await page.locator(s).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(120); };
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('crownsiege_v1')));
-  // A Skirmish win opens all six; 500 crowns to spend.
+  // A Skirmish win opens all seven; 500 crowns to spend.
   await page.evaluate(() => { const k = 'crownsiege_v1', s = JSON.parse(localStorage.getItem(k)); s.record.easy.won = 1; s.crowns = 500; localStorage.setItem(k, JSON.stringify(s)); });
   await page.reload({ waitUntil: 'load' });
   for (const [width, height, side, bottom] of [[874, 402, 62, 21], [667, 375, 0, 0]]) {
@@ -162,7 +162,7 @@ async function barracks(page, { check }) {
     await tap('#barracksBtn');
     const bad = [];
     const soldiers = await page.locator('.soldier').count();
-    if (soldiers !== 6) bad.push(`${soldiers} soldiers`);
+    if (soldiers !== 7) bad.push(`${soldiers} soldiers`);
     for (let i = 0; i < soldiers; i++) {
       await tap(`.soldier >> nth=${i}`);
       bad.push(...await page.evaluate(([s, b]) => {
@@ -178,7 +178,7 @@ async function barracks(page, { check }) {
         return out;
       }, [side, bottom]));
     }
-    check(`${at}: six soldiers, each one's training fits`, bad.length === 0, [...new Set(bad)].join('; '));
+    check(`${at}: seven soldiers, each one's training fits`, bad.length === 0, [...new Set(bad)].join('; '));
     await tap('[data-key="melee"]');
     if (width === 874) {
       await page.screenshot({ path: fileURLToPath(new URL('../../e2e-kit/out/crown-siege/barracks-new.png', import.meta.url)) });
@@ -260,6 +260,53 @@ async function campaign(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
 }
 
+// A warlord's battle: his name and health show under the minimap, clear of the messages, and felling him pays.
+const openBattle = async (page, i) => {
+  await page.evaluate((n) => {
+    const k = 'crownsiege_v1', s = JSON.parse(localStorage.getItem(k));
+    const ids = ['old-road', 'night-raid', 'goblin-king', 'broken-mine', 'shield-wall', 'iron-warlord', 'witchlights', 'ash-rain', 'high-shaman', 'boulder-pass', 'last-light'];
+    s.campaign.stars = Object.fromEntries(ids.slice(0, n).map((id) => [id, 7]));
+    localStorage.setItem(k, JSON.stringify(s));
+  }, i);
+  await page.reload({ waitUntil: 'load' });
+  await page.click('#campaignBtn');
+  await page.click('#fightBtn');
+  await page.locator('#bossBar').waitFor();
+};
+async function bosses(page, { check }) {
+  const before = await page.evaluate(() => localStorage.getItem('crownsiege_v1'));
+  for (const [width, height, side, bottom] of [[874, 402, 62, 21], [667, 375, 0, 0]]) {
+    await page.setViewportSize({ width, height });
+    for (const [i, name] of [[2, 'The Goblin King'], [5, 'The Iron Warlord'], [8, 'The High Shaman'], [11, 'The Troll King']]) {
+      const at = `boss ${i + 1} ${width}x${height}`;
+      await openBattle(page, i);
+      await page.evaluate(([s, b]) => { for (const [k, v] of [['--l', s], ['--r', s], ['--b', b]]) document.documentElement.style.setProperty(k, v + 'px'); }, [side, bottom]);
+      await page.evaluate(() => {
+        const { world: w, cam } = window.__crown, boss = w.units.find((u) => u.boss);
+        boss.x = 1500; boss.powerT = 99; boss.hp *= 0.7;
+        w.units.filter((u) => u.faction === 'horde' && u.type !== 'worker').forEach((u, k) => { u.x = 1500 + k * 22; });
+        w.factions.horde.stance = 'attack';
+        cam.x = 1180;
+      });
+      await page.waitForTimeout(500);
+      const m = await page.evaluate(() => {
+        const r = (q) => document.querySelector(q).getBoundingClientRect();
+        const bar = r('#bossBar'), news = r('#news'), map = r('#minimap');
+        return { name: document.querySelector('#bossBar b').textContent, under: bar.top - map.bottom, clear: news.top - bar.bottom, newsIn: news.left >= 0 && news.right <= innerWidth };
+      });
+      check(`${at}: named, clear of the minimap and the message`, m.name === name && m.under >= 0 && m.clear >= 0 && m.newsIn, JSON.stringify(m));
+      await page.screenshot({ path: fileURLToPath(new URL(`../../e2e-kit/out/crown-siege/boss-${i + 1}-${width}.png`, import.meta.url)) });
+      if (i !== 2) continue;
+      await page.evaluate(() => { const w = window.__crown.world; w.units.find((u) => u.boss).hp = 1; w.pendingSpells.push({ spell: 'lightning', faction: 'kingdom', x: w.units.find((u) => u.boss).x, t: 0 }); });
+      await page.waitForTimeout(400);
+      check(`${at}: felled, the bar goes and the message says so`, !(await page.locator('#bossBar').isVisible()) && /The Goblin King falls/.test(await page.locator('#news').textContent()));
+    }
+  }
+  await page.evaluate((s) => { localStorage.setItem('crownsiege_v1', s); document.documentElement.removeAttribute('style'); }, before);
+  await page.reload({ waitUntil: 'load' });
+  await page.setViewportSize({ width: 402, height: 874 });
+}
+
 // Without a network: the stars are still there, and the next battle starts.
 async function offlineCampaign(page, { check }) {
   await page.setViewportSize({ width: 874, height: 402 });
@@ -285,6 +332,7 @@ const ended = (loser) => async (page) => {
 };
 const SCREENS = [
   { name: 'battle', open: battle },
+  { name: 'boss', open: (page) => openBattle(page, 2) },
   { name: 'paused', open: async (page) => { await battle(page); await page.click('#pauseBtn'); }, overlay: '#pause' },
   { name: 'won', open: ended('horde'), overlay: '#end' },
   { name: 'lost', open: ended('kingdom'), overlay: '#end' },
@@ -308,6 +356,7 @@ await runPhoneCheck({
     await titleLandscape(page, ctx);
     await battleBar(page, ctx);
     await campaign(page, ctx);
+    await bosses(page, ctx);
     await barracks(page, ctx);
   },
   offline: offlineCampaign,

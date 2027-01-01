@@ -13,10 +13,10 @@ function load(stored = null) {
   return loadSave();
 }
 
-test('training costs 40, 80 and 150 crowns, then the unit is a master; all six cost 1,620', () => {
+test('training costs 40, 80 and 150 crowns, then the unit is a master; all seven cost 1,890', () => {
   const s = load();
   assert.equal(buyTraining(s, 'melee'), false, 'no crowns');
-  s.crowns = 1620;
+  s.crowns = 1890;
   for (const t of UNIT_TYPES) for (const p of TRAIN_PRICES) { assert.equal(trainingPrice(s, t), p); assert.ok(buyTraining(s, t)); }
   assert.equal(s.crowns, 0);
   s.crowns = 999;

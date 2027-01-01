@@ -3,6 +3,7 @@ import { STATS, FACTIONS, SPELLS, UNIT_TYPES } from '../sim/factions.js';
 import { trainBlock, popUsed, POP_CAP, sellableCount } from '../sim/economy.js';
 import { KEEP_UPGRADES, CHOICE_TIER, upgradeBlock, costOf } from '../sim/upgrades.js';
 import { spellBlock } from '../sim/spells.js';
+import { bossOf } from '../sim/bosses.js';
 import { drawUnitFigure } from '../render/draw.js';
 import { LOOKS } from '../render/parts.js';
 
@@ -139,7 +140,7 @@ export function createHud(player, handlers) {
   spellBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); handlers.onSpell(); });
   $('#pauseBtn').addEventListener('click', () => handlers.onPause());
 
-  const el = { gold: $('#gold'), mana: $('#mana'), pop: $('#pop'), inside: $('#insideCount'), hint: $('#aimHint') };
+  const el = { gold: $('#gold'), mana: $('#mana'), pop: $('#pop'), inside: $('#insideCount'), hint: $('#aimHint'), boss: $('#bossBar'), bossName: $('#bossBar b'), bossHp: $('#bossBar s') };
   const last = {};
   const set = (key, node, val) => { if (last[key] !== val) { last[key] = val; node.textContent = val; } };
   const cls = (key, node, name, on) => { const k = key + name; if (last[k] !== on) { last[k] = on; node.classList.toggle(name, on); } };
@@ -177,6 +178,13 @@ export function createHud(player, handlers) {
       cls('up' + id, u.el, 'off', !!upgradeBlock(world, player, id));
     }
     if (choosing) for (const b of picks) b.classList.toggle('off', !!upgradeBlock(world, player, choosing));
+    const boss = bossOf(world);
+    if (el.boss.hidden !== !boss) el.boss.hidden = !boss;
+    if (boss) {
+      set('bossName', el.bossName, FACTIONS[boss.faction].units[boss.type].name);
+      const w = Math.ceil((boss.hp / boss.maxHp) * 100) + '%';
+      if (last.bossHp !== w) { last.bossHp = w; el.bossHp.style.width = w; }
+    }
     for (const c of cmds) cls('s' + c.dataset.stance, c, 'on', f.stance === c.dataset.stance);
     let inside = 0;
     for (const u of world.units) if (u.inside && u.faction === player) inside++;

@@ -1,17 +1,20 @@
 // Army commands: garrison (shelter in the keep), defend (hold a line in front of the base), attack (march).
 // Workers ignore these and keep mining.
-import { enemyOf } from './factions.js';
+import { enemyOf, HEAL_GAP } from './factions.js';
 import { CHOICE } from './upgrades.js';
 import { MASTERY } from './barracks.js';
 import { moveToward } from './economy.js';
-import { nearestEnemy, startAttack, advanceAttack, buildingFace } from './combat.js';
+import { nearestEnemy, unitsNear, startAttack, advanceAttack, buildingFace } from './combat.js';
+import { stepBoss, RAGE } from './bosses.js';
 
 export const STANCES = ['garrison', 'defend', 'attack'];
 export const LEASH = 260; // how far past the defend line defenders will chase
 export const HEAL_INSIDE = 12; // hp/s while garrisoned
 
 // Formation depth per type, relative to the line: tanks in front, archers behind.
-const SLOT = { giant: 50, tank: 34, melee: 6, mage: -60, ranged: -90 };
+const SLOT = { giant: 50, tank: 34, melee: 6, mage: -60, ranged: -90, healer: -75, wolf: 20, bomber: -20, boulder: -80,
+  goblinKing: 30, warlord: 45, highShaman: -50, trollKing: 55 };
+const BEHIND = 70; // how far behind the front soldier a healer walks
 
 export function setStance(world, faction, stance) {
   if (!STANCES.includes(stance)) return false;
@@ -38,14 +41,62 @@ function stepRaider(world, u, dt, s, speed) {
   return true;
 }
 
+/** The nearest of the types this unit hunts, or null. */
+function preyOf(world, u, types, maxDist) {
+  let best = null, bd = maxDist;
+  for (const v of world.index[enemyOf(u.faction)]) {
+    const d = Math.abs(v.x - u.x);
+    if (d < bd && v.state !== 'dead' && types.includes(v.type)) { bd = d; best = v; }
+  }
+  return best;
+}
+
+/** Mend the most wounded soldier in range, when ready. */
+function mend(world, u, s) {
+  if (u.cd > 0) return;
+  const hurt = unitsNear(world, u.faction, u.x, s.range)
+    .filter((v) => v !== u && v.type !== 'worker' && !v.boss && v.state !== 'dead' && v.mendT <= 0 && v.hp < v.maxHp - 1)
+    .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+  if (!hurt.length) return;
+  hurt.slice(0, s.mastery === 'shared' ? 2 : 1).forEach((v, i) => {
+    v.hp = Math.min(v.maxHp, v.hp + (i ? s.heal * MASTERY.shared : s.heal));
+    v.mendT = HEAL_GAP;
+    if (s.mastery === 'ward') v.wardT = MASTERY.ward.time;
+    world.events.push({ type: 'heal', faction: u.faction, x: v.x, z: v.z, big: v.type === 'giant' });
+  });
+  u.cd = s.cooldown;
+  u.atkT = 0; // the cast is only a gesture: resolveHit finds no target
+  u.hitDone = true;
+  u.state = 'attack';
+  u.facing = hurt[0].x >= u.x ? 1 : -1;
+}
+
+/** Healers keep a little behind the front of the army when it marches; otherwise, and on their own, they hold the line. */
+function stepHealer(world, u, dt, s, speed) {
+  const f = world.factions[u.faction], dir = f.dir;
+  mend(world, u, s);
+  if (u.atkT >= 0) return;
+  let tx = f.defendX + dir * (SLOT.healer + (u.jitter - 0.5) * 110);
+  if (f.stance === 'attack') {
+    let front = null;
+    for (const v of world.index[u.faction]) {
+      if (v.type === 'worker' || v.type === 'healer' || v.type === 'wolf' || v.raid || v.leaving || v.state === 'dead') continue;
+      if (front === null || (v.x - front) * dir > 0) front = v.x;
+    }
+    if (front !== null) tx = front - dir * (BEHIND + u.jitter * 40);
+  }
+  if (Math.abs(tx - u.x) < 12 || moveToward(u, tx, speed, dt)) { u.state = 'idle'; u.facing = dir; }
+}
+
 export function stepSoldier(world, u, dt) {
   const f = world.factions[u.faction];
   const s = f.units[u.type];
-  const speed = u.slowT > 0 ? s.speed * MASTERY.frost.mul : s.speed;
+  const speed = (u.slowT > 0 ? s.speed * MASTERY.frost.mul : s.speed) * (u.rageT > 0 ? RAGE : 1);
   const home = world.buildings[u.faction];
   const dir = f.dir;
 
   if (f.choice.armour === 'medics' && u.calmT <= 0 && !u.inside && (u.x - home.x) * dir < CHOICE.medics.reach) u.hp = Math.min(u.maxHp, u.hp + CHOICE.medics.heal * dt);
+  if (u.boss) stepBoss(world, u, dt);
   if (advanceAttack(world, u, dt)) return;
 
   if (u.raid) {
@@ -67,7 +118,9 @@ export function stepSoldier(world, u, dt) {
     u.x = home.x + dir * (home.halfW * 0.5);
   }
 
-  let enemy = nearestEnemy(world, u, s.aggro);
+  if (s.heal) { stepHealer(world, u, dt, s, speed); return; }
+
+  let enemy = (s.hunts && preyOf(world, u, s.hunts, s.aggro)) || nearestEnemy(world, u, s.aggro);
   if (enemy && f.stance === 'defend' && (enemy.x - f.defendX) * dir > LEASH) enemy = null;
 
   if (enemy) {

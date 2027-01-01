@@ -239,8 +239,17 @@ h2 { font-size: 26px; }
 #news b { display: block; font: 600 18px/1.2 var(--serif); color: var(--accent); }
 #news span { font-size: 13px; font-weight: 500; }
 #hud:has(#aimHint:not([hidden])) #news { display: none; }
+/* A boss's name and health, under the minimap; the messages move down for it. */
+#bossBar { position: absolute; left: 50%; top: calc(40px + var(--t)); transform: translateX(-50%); width: min(34vw, 300px); text-align: center; }
+#bossBar b { display: block; font: 600 14px/1.25 var(--serif); color: #ffb48a; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+#bossBar i { display: block; height: 8px; border-radius: 4px; background: rgba(14, 10, 26, 0.85); border: 1px solid rgba(255, 180, 138, 0.7); overflow: hidden; }
+#bossBar s { display: block; height: 100%; background: linear-gradient(180deg, #ff7a4a, #b8323a); }
+#hud:has(#bossBar:not([hidden])) :is(#news, #aimHint) { top: calc(74px + var(--t)); }
+/* Seven unit buttons: a little narrower. */
+#train .unitBtn:not(.sell), .cmd { width: 56px; }
 @media (max-width: 700px) and (orientation: landscape) {
   .unitBtn, .cmd { width: 52px; }
+  #train .unitBtn:not(.sell) { width: 48px; }
   .unitBtn.sell, .unitBtn.close { width: 44px; }
   .upBtn { width: 91px; padding: 5px 6px 6px; font-size: 11px; }
   .upBtn.pick { width: 178px; }
@@ -343,7 +352,7 @@ h2 { font-size: 26px; }
 #barracksOff { margin: 0; color: var(--gold); }
 #parade { display: flex; justify-content: space-around; border-bottom: 3px solid rgba(255, 255, 255, 0.14); }
 .soldier { flex: 1 1 0; min-width: 0; max-width: 130px; padding: 0 0 7px; display: flex; flex-direction: column; align-items: center; background: none; border: 0; border-radius: 10px 10px 0 0; }
-.soldier canvas { width: 96px; height: 86px; }
+.soldier canvas { width: 84px; height: 86px; }
 .soldier b { font: 600 13px/1.3 var(--serif); color: var(--muted); white-space: nowrap; }
 .soldier .pips i { width: 12px; }
 .soldier.on { background: linear-gradient(180deg, rgba(233, 185, 73, 0), rgba(233, 185, 73, 0.3)); box-shadow: 0 3px 0 var(--accent); }

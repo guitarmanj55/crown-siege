@@ -33,7 +33,7 @@ test('a new save opens only the first battle, with footmen and archers', () => {
   assert.equal(battleBlock(s, 0), '');
   assert.equal(battleBlock(s, 1), 'Win The Old Road first');
   assert.equal(nextBattle(s), 0);
-  assert.deepEqual(lockedFor(s), ['tank', 'lightning', 'keep', 'mage', 'giant']);
+  assert.deepEqual(lockedFor(s), ['tank', 'lightning', 'keep', 'mage', 'giant', 'healer']);
 });
 
 test('gates ask for stars as well as the last battle', () => {

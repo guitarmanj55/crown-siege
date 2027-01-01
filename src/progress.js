@@ -26,10 +26,14 @@ export const DAILY = [
   { id: 'knights4', text: 'Train 4 Shield Knights', goal: 4, reward: 25, count: (s) => s.byType.tank || 0 },
   { id: 'wizards4', text: 'Train 4 Battle Wizards', goal: 4, reward: 25, count: (s) => s.byType.mage || 0 },
   { id: 'golems2', text: 'Train 2 Stone Golems', goal: 2, reward: 35, count: (s) => s.byType.giant || 0 },
+  { id: 'clerics3', text: 'Train 3 Clerics', goal: 3, reward: 25, count: (s) => s.byType.healer || 0 },
   { id: 'zap12', text: 'Slay 12 foes with lightning', goal: 12, reward: 30, count: (s) => s.spellKills },
   { id: 'quick', text: 'Win in under 8 minutes', goal: 1, reward: 35, count: (s) => (s.won && s.seconds < 480 ? 1 : 0) },
   { id: 'walls', text: 'Win with the keep above 75% health', goal: 1, reward: 35, count: (s) => (s.won && s.keepPct > 0.75 ? 1 : 0) },
 ];
+
+// The campaign battles a warlord leads (the ones with a boss in campaign.js, which imports this file).
+const BOSS_BATTLES = ['goblin-king', 'iron-warlord', 'high-shaman', 'dark-tower'];
 
 // One-time achievements. value(save) is the progress toward goal, read from the saved totals and record.
 export const ACHIEVEMENTS = [
@@ -43,6 +47,7 @@ export const ACHIEVEMENTS = [
   { id: 'storm', text: 'Slay 100 foes with lightning', goal: 100, reward: 100, value: (v) => v.totals.spellKills },
   { id: 'golems', text: 'Train 20 Stone Golems', goal: 20, reward: 80, value: (v) => v.totals.giants },
   { id: 'devoted', text: 'Complete 15 daily quests', goal: 15, reward: 120, value: (v) => v.totals.quests },
+  { id: 'warlords', text: 'Beat all four warlords', goal: 4, reward: 150, value: (v) => BOSS_BATTLES.filter((id) => v.campaign.stars[id] & 1).length },
   { id: 'streak7', text: 'Play 7 days in a row', goal: 7, reward: 150, value: (v) => v.streak.best },
 ];
 

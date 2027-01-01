@@ -1,5 +1,5 @@
 // Gold, mana, population, the training queue and the mining loop.
-import { STATS, enemyOf } from './factions.js';
+import { STATS, FACTIONS, enemyOf } from './factions.js';
 import { drillMul, mineMul, manaMul, costOf, CHOICE } from './upgrades.js';
 import { MASTERY } from './barracks.js';
 import { nearestOf } from './combat.js';
@@ -26,7 +26,7 @@ export function popUsed(world, faction) {
 export function trainBlock(world, faction, type) {
   const f = world.factions[faction];
   const s = STATS[type];
-  if (!s) return 'unknown';
+  if (!s || s.boss || !FACTIONS[faction].units[type]) return 'unknown';
   if (f.locked.has(type)) return 'locked';
   if (f.queue.length >= QUEUE_MAX) return 'queue';
   if (popUsed(world, faction) + s.pop > POP_CAP) return 'pop';
@@ -130,6 +130,11 @@ export function spawnUnit(world, faction, type, x, paid) {
     calmT: 0, // seconds until it counts as out of the fight (Field Medics)
     slowT: 0, // frost
     burnT: 0, // fire arrows
+    mendT: 0, // seconds until a healer can mend it again
+    wardT: 0, // Ward
+    rageT: 0, // the Iron Warlord's war cry
+    boss: !!s.boss,
+    powerT: 0, // a boss's power building up
   };
   world.units.push(u);
   world.unitById.set(u.id, u);

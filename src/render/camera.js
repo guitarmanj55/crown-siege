@@ -67,7 +67,7 @@ export function drawMinimap(ctx, w, h, world, cam, factions) {
     if (u.state === 'dead' || u.inside) continue;
     ctx.fillStyle = factions[u.faction].colors.dot;
     const y = mid - 2 + (u.type === 'worker' ? 4 : 0) + u.z * 0.12;
-    ctx.fillRect(mx(u.x) - 1, y, 2, 2);
+    if (u.boss) { ctx.fillStyle = '#ffd34d'; ctx.fillRect(mx(u.x) - 2.5, y - 2, 5, 5); } else ctx.fillRect(mx(u.x) - 1, y, 2, 2);
   }
   ctx.strokeStyle = 'rgba(255,236,190,0.9)';
   ctx.lineWidth = 1.5;

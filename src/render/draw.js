@@ -171,8 +171,12 @@ export function drawUnitFigure(ctx, u, x, y, scale, t) {
   const fdef = FACTIONS[u.faction];
   const lookId = fdef.units[u.type].look;
   const pose = poseFor(u, LOOKS[lookId], t);
-  drawFigure(ctx, x, y, scale, u.facing, pose, lookId, fdef.colors, t, { walking: u.state === 'walk', carry: u.carry > 0 });
+  drawFigure(ctx, x, y, scale, u.facing, pose, lookId, fdef.colors, t, { walking: u.state === 'walk', carry: u.carry > 0, phase: u.walk });
 }
+
+// How tall a type stands beside a footman, for what is drawn over it.
+const TALL = { giant: 1.7, tank: 1.3, boulder: 1.6, wolf: 1.15, goblinKing: 1.6, warlord: 1.9, highShaman: 1.9, trollKing: 2.2 };
+const tallOf = (u) => TALL[u.type] || 1;
 
 function drawUnits(ctx, world, cam, t) {
   const s = cam.scale;
@@ -189,7 +193,17 @@ function drawUnits(ctx, world, cam, t) {
   for (const u of list) drawUnitFigure(ctx, u, sx(cam, u.x), gy + u.z * 0.55 * s, s, t);
   for (const u of list) {
     if (u.state === 'dead') continue;
-    const x = sx(cam, u.x), y = gy + u.z * 0.55 * s, tall = u.type === 'giant' ? 1.7 : u.type === 'tank' ? 1.3 : 1;
+    const x = sx(cam, u.x), y = gy + u.z * 0.55 * s, tall = tallOf(u);
+    if (u.rageT > 0) { // the war cry: a red glow at the feet
+      ctx.globalAlpha = 0.35 + 0.15 * Math.sin(t * 10 + u.id);
+      ctx.fillStyle = '#ff4a2a';
+      ctx.beginPath(); ctx.ellipse(x, y, 13 * s * tall, 4 * s * tall, 0, 0, TAU); ctx.fill();
+    }
+    if (u.wardT > 0) { // Ward: a pale ring
+      ctx.globalAlpha = Math.min(1, u.wardT) * 0.7;
+      ctx.strokeStyle = '#fff2b0'; ctx.lineWidth = 1.5 * s;
+      ctx.beginPath(); ctx.ellipse(x, y - 24 * s * tall, 13 * s * tall, 27 * s * tall, 0, 0, TAU); ctx.stroke();
+    }
     if (u.burnT > 0) for (let i = 0; i < 3; i++) { // small flames that lick upward
       const k = (t * 1.6 + i / 3 + u.jitter) % 1;
       ctx.globalAlpha = (1 - k) * 0.85;
@@ -205,11 +219,11 @@ function drawUnits(ctx, world, cam, t) {
   }
   for (const u of list) {
     if (u.state === 'dead' || u.hp >= u.maxHp) continue;
-    const x = sx(cam, u.x), y = gy + (u.z * 0.55 - (u.type === 'giant' ? 92 : u.type === 'tank' ? 70 : 54)) * s;
-    const k = u.hp / u.maxHp;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - 9 * s, y, 18 * s, 3 * s);
+    const x = sx(cam, u.x), y = gy + (u.z * 0.55 - 54 * tallOf(u)) * s;
+    const k = u.hp / u.maxHp, w = u.boss ? 24 : 9;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - w * s, y, 2 * w * s, 3 * s);
     ctx.fillStyle = u.faction === 'kingdom' ? '#6fb2ff' : '#ff7a4a';
-    ctx.fillRect(x - 9 * s, y, 18 * s * k, 3 * s);
+    ctx.fillRect(x - w * s, y, 2 * w * s * k, 3 * s);
   }
 }
 
@@ -228,6 +242,11 @@ function drawProjectiles(ctx, world, cam) {
       ctx.beginPath(); ctx.arc(x, y, 3.6 * s, 0, TAU); ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.arc(x - s, y - s, 1.4 * s, 0, TAU); ctx.fill();
+      continue;
+    }
+    if (p.kind === 'rock') {
+      ctx.fillStyle = '#5d5a55'; ctx.beginPath(); ctx.arc(x, y, 7.5 * s, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#98938a'; ctx.beginPath(); ctx.arc(x - 1.8 * s, y - 2 * s, 4.4 * s, 0, TAU); ctx.fill();
       continue;
     }
     const bolt = p.kind === 'bolt';
@@ -252,6 +271,8 @@ function drawSpellMarks(ctx, world, cam, aim, t) {
   const gy = cam.groundY + cam.shakeY;
   const r = SPELLS.lightning.radius * s;
   for (const p of world.pendingSpells) {
+    const r = (p.def || SPELLS.lightning).radius * s;
+    if (p.def) { ctx.fillStyle = 'rgba(157,255,106,0.22)'; ctx.beginPath(); ctx.ellipse(sx(cam, p.x), gy, r, r * 0.22, 0, 0, TAU); ctx.fill(); }
     ctx.strokeStyle = p.faction === 'kingdom' ? 'rgba(190,232,255,0.9)' : 'rgba(214,255,176,0.9)';
     ctx.lineWidth = 2 * s;
     ctx.beginPath(); ctx.ellipse(sx(cam, p.x), gy, r, r * 0.22, 0, 0, TAU); ctx.stroke();

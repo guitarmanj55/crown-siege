@@ -2,6 +2,7 @@
 import { STATS, enemyOf, versus } from './factions.js';
 import { arrowMul, armourPlus, CHOICE } from './upgrades.js';
 import { MASTERY } from './barracks.js';
+import { BOUNTY, SHAKEN } from './bosses.js';
 
 export const ATTACK_ANIM = 0.6; // seconds a swing or throw takes to play
 export const HIT_AT = 0.3; // seconds into the swing when the blow lands or the missile leaves
@@ -78,14 +79,15 @@ function sheltered(world, target, missile) {
   return k;
 }
 
-/** missile: 'arrow' (arrows, spears, bolts) or 'orb' when it came through the air. */
+/** missile: 'arrow' (arrows, spears, bolts), 'orb' or 'rock' when it came through the air. */
 export function damageUnit(world, target, amount, byFaction, ignoreArmor = false, missile = '') {
   if (target.state === 'dead') return;
   const f = world.factions[target.faction];
   const s = f.units[target.type];
   const forged = target.type === 'worker' ? 0 : armourPlus(f);
   const armor = ignoreArmor ? 0 : s.armor + forged;
-  const dmg = Math.max(1, (missile ? amount * sheltered(world, target, missile) : amount) - armor);
+  let dmg = Math.max(1, (missile ? amount * sheltered(world, target, missile) : amount) - armor);
+  if (target.wardT > 0) dmg *= MASTERY.ward.mul;
   target.hp -= dmg;
   target.hitT = 0.15;
   target.calmT = CHOICE.medics.calm;
@@ -97,11 +99,21 @@ export function damageUnit(world, target, amount, byFaction, ignoreArmor = false
     world.factions[target.faction].stats.lost++;
     if (byFaction) world.factions[byFaction].stats.kills++;
     world.events.push({ type: 'death', faction: target.faction, unit: target.type, x: target.x, z: target.z });
+    if (target.boss) bossFell(world, target, f);
     if (s.mastery === 'laststand') {
       world.events.push({ type: 'stomp', faction: target.faction, x: target.x });
       for (const u of unitsNear(world, enemyOf(target.faction), target.x, MASTERY.laststand.reach)) damageUnit(world, u, MASTERY.laststand.damage, target.faction, true);
     }
   }
+}
+
+/** A boss's death pays the other side, and its own falls back for a while. */
+function bossFell(world, u, f) {
+  const foe = world.factions[enemyOf(u.faction)];
+  foe.gold += BOUNTY;
+  f.stance = 'defend';
+  if (f.ai) f.ai.shaken = world.t + SHAKEN;
+  world.events.push({ type: 'bossDown', faction: u.faction, unit: u.type, x: u.x, amount: BOUNTY });
 }
 
 /** Fire arrows: burning hurts in small ticks that ignore armour. */
@@ -158,6 +170,7 @@ function resolveHit(world, u) {
   const foe = enemyOf(u.faction);
   if (u.targetBuilding) {
     const b = world.buildings[foe];
+    if (s.bomb) { damageBuilding(world, b, s.wall); explode(world, u, s, foe, u.x); return; }
     if (s.projectile) fire(world, u.faction, u.x, -34, null, b, s.damage, missileKind(s), u.type);
     else damageBuilding(world, b, s.damage);
     if (!s.projectile) world.events.push({ type: 'hit', faction: u.faction, unit: u.type, x: buildingFace(b, world.factions[foe].dir), z: u.z, building: true });
@@ -165,6 +178,7 @@ function resolveHit(world, u) {
   }
   const t = world.unitById.get(u.targetId);
   if (!t || t.state === 'dead' || t.inside) return;
+  if (s.bomb) { explode(world, u, s, foe, t.x); return; }
   if (s.projectile) {
     fire(world, u.faction, u.x, -34, t, null, s.damage, missileKind(s), u.type);
   } else if (Math.abs(t.x - u.x) <= s.range + 24) {
@@ -182,12 +196,23 @@ function resolveHit(world, u) {
   }
 }
 
-/** Shield Bash: shoved back, its swing broken off. Giants don't budge. */
-function knockBack(world, t, dir) {
-  if (t.state === 'dead' || t.type === 'giant') return;
-  t.x = Math.max(0, Math.min(world.width, t.x + dir * MASTERY.bash.push));
+/** Shoved back, its swing broken off. Giants and bosses don't budge. */
+export function shove(world, t, dir, push, stun) {
+  if (t.state === 'dead' || STATS[t.type].big) return;
+  t.x = Math.max(0, Math.min(world.width, t.x + dir * push));
   t.atkT = -1;
-  t.cd = Math.max(t.cd, MASTERY.bash.stun);
+  t.cd = Math.max(t.cd, stun);
+}
+/** Shield Bash. */
+const knockBack = (world, t, dir) => shove(world, t, dir, MASTERY.bash.push, MASTERY.bash.stun);
+
+/** A bomber goes up at x, with everyone near. Armour doesn't help. */
+function explode(world, u, s, foe, x) {
+  const [first, ...rest] = splashed(world, foe, x, s, null);
+  if (first) damageUnit(world, first, s.damage, u.faction, true);
+  for (const v of rest) damageUnit(world, v, s.damage * s.splashMul, u.faction, true);
+  world.events.push({ type: 'blast', faction: u.faction, x, y: -12, hits: first ? rest.length + 1 : 0, fire: true });
+  damageUnit(world, u, u.hp + 1, '', true);
 }
 
 /** Who else a splash at x reaches: nearest first, and only so many, as troops bunch up in the one lane. */
@@ -197,7 +222,7 @@ function splashed(world, foe, x, s, target) {
   return near.slice(0, s.splashMax);
 }
 
-function missileKind(s) { return s.magic ? 'orb' : 'missile'; }
+function missileKind(s) { return s.magic ? 'orb' : s.rock ? 'rock' : 'missile'; }
 
 function fire(world, faction, x, y, target, building, dmg, kind, from) {
   const tx = target ? target.x : buildingFace(building, world.factions[enemyOf(faction)].dir);
@@ -233,7 +258,7 @@ function stepProjectiles(world, dt) {
     p.y = ny;
     if (k >= 1) {
       if (p.building) damageBuilding(world, world.buildings[foe], p.dmg);
-      else if (p.kind === 'orb') blast(world, p, tgt);
+      else if (p.kind === 'orb' || p.kind === 'rock') blast(world, p, tgt);
       else if (tgt) {
         damageUnit(world, tgt, p.dmg * versus(p.from, tgt.type), p.faction, false, 'arrow');
         afterArrow(world, p, tgt);
@@ -262,20 +287,20 @@ function afterArrow(world, p, tgt) {
   }
 }
 
-/** A mage's orb bursts where it lands: full damage to its target, splash to the foes around it. Ignores armour. */
+/** An orb or a rock lands: full damage to its target, splash to the foes around it. An orb ignores armour. */
 function blast(world, p, tgt) {
   const s = world.factions[p.faction].units[p.from];
   const foe = enemyOf(p.faction);
   const x = p.lastX;
-  const frost = s.mastery === 'frost';
+  const frost = s.mastery === 'frost', orb = p.kind === 'orb';
   let hits = 0;
-  if (tgt) { damageUnit(world, tgt, p.dmg * versus(p.from, tgt.type), p.faction, true, 'orb'); if (frost) tgt.slowT = MASTERY.frost.time; hits++; }
+  if (tgt) { damageUnit(world, tgt, p.dmg * versus(p.from, tgt.type), p.faction, orb, p.kind); if (frost) tgt.slowT = MASTERY.frost.time; hits++; }
   for (const u of splashed(world, foe, x, s, tgt)) {
-    damageUnit(world, u, p.dmg * s.splashMul * versus(p.from, u.type), p.faction, true, 'orb');
+    damageUnit(world, u, p.dmg * s.splashMul * versus(p.from, u.type), p.faction, orb, p.kind);
     if (frost) u.slowT = MASTERY.frost.time;
     hits++;
   }
-  world.events.push({ type: 'blast', faction: p.faction, x, y: -10, hits });
+  world.events.push(orb ? { type: 'blast', faction: p.faction, x, y: -10, hits } : { type: 'stomp', faction: p.faction, x });
 }
 
 /** The ballista: a heavy bolt every few seconds at the toughest foe in range. */
@@ -286,7 +311,7 @@ function stepBallista(world, b, dt) {
   let t = null;
   for (const u of unitsNear(world, enemyOf(b.faction), b.x, KEEP_RANGE + b.halfW)) if (u.state !== 'dead' && (!t || u.hp > t.hp)) t = u;
   if (!t) return;
-  fire(world, b.faction, b.x + world.factions[b.faction].dir * 20, -150, t, null, c.damage * (t.type === 'giant' ? c.giant : 1), 'bolt', 'ballista');
+  fire(world, b.faction, b.x + world.factions[b.faction].dir * 20, -150, t, null, c.damage * (STATS[t.type].big ? c.giant : 1), 'bolt', 'ballista');
   b.boltCd = c.every;
 }
 

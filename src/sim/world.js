@@ -4,6 +4,7 @@ import { stepEconomy, spawnUnit, stepWorker, stepLeaving } from './economy.js';
 import { stepCombat, stepBurn, buildIndex, SIEGE_START } from './combat.js';
 import { unitStats, MASTERY } from './barracks.js';
 import { stepSoldier } from './orders.js';
+import { RAGE } from './bosses.js';
 import { stepSpells } from './spells.js';
 import { stepAI, createAI } from './ai.js';
 import { WARBAND_IDS } from './warbands.js';
@@ -68,7 +69,7 @@ function createFaction(id, opts) {
  *   boons: { kingdom?: { startGold, income, spellCd, buildingHp, training } } }
  *   (boons: the player's shop upgrades, as multipliers, and Barracks training, see barracks.js)
  * For campaign battles: start: { [faction]: { gold, mana, workers, army: { type: n }, keep: { armour: 1 } } }, locked: { [faction]: [...] },
- *   raids: [{ t, n }] (instead of the difficulty's one), siegeStart (s), tune (overrides the Horde's DIFFICULTY values)
+ *   raids: [{ t, n, type }] (type: 'ranged' unless given; instead of the difficulty's one), siegeStart (s), tune (overrides the Horde's DIFFICULTY values)
  */
 export function createWorld(opts = {}) {
   const world = {
@@ -129,7 +130,10 @@ export function step(world, dt = STEP) {
   buildIndex(world);
   for (const u of world.units) {
     if (u.state === 'dead') { u.deadT += dt; continue; }
-    if (u.cd > 0) u.cd -= u.slowT > 0 ? dt * MASTERY.frost.mul : dt;
+    if (u.cd > 0) u.cd -= (u.slowT > 0 ? dt * MASTERY.frost.mul : dt) * (u.rageT > 0 ? RAGE : 1);
+    if (u.rageT > 0) u.rageT -= dt;
+    if (u.mendT > 0) u.mendT -= dt;
+    if (u.wardT > 0) u.wardT -= dt;
     if (u.slowT > 0) u.slowT -= dt;
     if (u.calmT > 0) u.calmT -= dt;
     if (u.burnT > 0) { stepBurn(world, u, dt); if (u.state === 'dead') continue; }

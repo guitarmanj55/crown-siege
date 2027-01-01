@@ -6,7 +6,7 @@ import { setStance } from './sim/orders.js';
 import { castSpell, spellBlock } from './sim/spells.js';
 import { KEEP_UPGRADES, buyKeepUpgrade, upgradeBlock } from './sim/upgrades.js';
 import { WARBANDS } from './sim/warbands.js';
-import { UNIT_TYPES } from './sim/factions.js';
+import { UNIT_TYPES, STATS } from './sim/factions.js';
 import { drawScene } from './render/draw.js';
 import { createFx, fxEvent, updateFx, drawFx, drawFlash, burst } from './render/fx.js';
 import { createCamera, resizeCamera, updateCamera, centerOn, drawMinimap, sx } from './render/camera.js';
@@ -44,6 +44,7 @@ let acc = 0;
 let lastFrame = performance.now();
 let clock = 0;
 let endTimer = 0;
+let met = new Set(); // the Horde's own troops already announced this battle
 let fightX = 0; // title: where the last blows landed
 let dpr = 1;
 let mmW = 0, mmH = 0;
@@ -67,6 +68,7 @@ function startGame() {
     difficulty = BATTLES[battle].diff;
     world = createWorld({ ...battleOptions(save, battle), seed });
   }
+  met = new Set();
   fx = createFx();
   aim.active = false;
   acc = 0;
@@ -186,19 +188,29 @@ function handleEvents() {
     const v = volAt(ev.x);
     switch (ev.type) {
       case 'hit':
-        if (!ev.missile) sfx(ev.unit === 'tank' || ev.unit === 'giant' || ev.faction === 'horde' ? 'thud' : 'clang', v * 0.8);
+        if (!ev.missile) sfx(STATS[ev.unit].big || ev.unit === 'tank' || ev.faction === 'horde' ? 'thud' : 'clang', v * 0.8);
         break;
       case 'shoot':
-        sfx(ev.unit === 'mage' ? 'orb' : ev.faction === 'horde' && ev.unit === 'ranged' ? 'whoosh' : 'twang', v * 0.6);
+        sfx(ev.unit === 'mage' || ev.unit === 'highShaman' ? 'orb' : ev.unit === 'boulder' ? 'whoosh' : ev.faction === 'horde' && ev.unit === 'ranged' ? 'whoosh' : 'twang', v * 0.6);
         break;
       case 'death': sfx('death', v * 0.7); break;
       case 'coin': if (ev.faction === PLAYER) sfx('coin', v * 0.4); break;
-      case 'spawn': if (ev.faction === PLAYER) sfx('spawn', 0.6); break;
+      case 'spawn': {
+        if (ev.faction === PLAYER) { sfx('spawn', 0.6); break; }
+        const foe = FACTIONS[ev.faction].units[ev.unit];
+        if (!foe.hint || met.has(ev.unit)) break;
+        met.add(ev.unit);
+        hud.say(foe.name, foe.hint, 6);
+        break;
+      }
+      case 'heal': sfx('heal', v * 0.7); break;
+      case 'power': sfx(ev.power === 'slam' ? 'boom' : ev.power === 'storm' ? 'cast' : 'roar', Math.max(0.3, v)); break;
+      case 'bossDown': hud.say(`${FACTIONS[ev.faction].units[ev.unit].name} falls`, `${ev.amount} gold, and the Horde falls back.`); sfx('victory'); break;
       case 'buildingHit': sfx('buildingHit', v * 0.7); break;
       case 'stomp': sfx('stomp', v * 0.9); break;
-      case 'blast': sfx('blast', v * 0.8); break;
+      case 'blast': sfx(ev.fire ? 'boom' : 'blast', v * 0.8); break;
       case 'spellCast': sfx('cast', v); break;
-      case 'raid': hud.say('Goblin raid', 'They are after your miners. Get a soldier out.'); sfx('horn'); break;
+      case 'raid': met.add(ev.unit); hud.say(ev.unit === 'wolf' ? 'Wolf raid' : 'Goblin raid', 'They are after your miners. Get a soldier out.'); sfx('horn'); break;
       case 'lightning': sfx('lightning', Math.max(0.4, v)); break;
     }
   }
@@ -393,7 +405,7 @@ attachInput({
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' || e.key === 'p') { if (mode === 'playing') pause(); else if (mode === 'paused') resume(); return; }
   if (mode !== 'playing') return;
-  const i = '123456'.indexOf(e.key);
+  const i = '1234567'.indexOf(e.key);
   if (i >= 0) { if (hud.mode === 'sell') doSell(UNIT_TYPES[i]); else doTrain(UNIT_TYPES[i]); }
   else if (e.key === 'g') doStance('garrison');
   else if (e.key === 'd') doStance('defend');

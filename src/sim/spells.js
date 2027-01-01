@@ -33,7 +33,7 @@ export function stepSpells(world, dt) {
   for (const p of world.pendingSpells) {
     p.t -= dt;
     if (p.t > 0) { keep.push(p); continue; }
-    const def = SPELLS[p.spell];
+    const def = p.def || SPELLS[p.spell]; // a boss's storm brings its own numbers
     const hit = unitsNear(world, enemyOf(p.faction), p.x, def.radius);
     const stats = world.factions[p.faction].stats;
     for (const u of hit) {

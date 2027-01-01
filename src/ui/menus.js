@@ -158,7 +158,7 @@ export function renderBarracks(save, chosen, handlers) {
     b.setAttribute('aria-pressed', String(type === chosen));
     b.setAttribute('aria-label', `${names[type].name}, trained ${tier} of ${TRAIN_PRICES.length}`);
     const figure = el('canvas');
-    drawIcon(figure, type, 96, 86, 1.25, 12);
+    drawIcon(figure, type, 84, 86, 1.2, 12);
     const pips = el('span', 'pips');
     for (let i = 0; i < TRAIN_PRICES.length; i++) pips.append(el('i', i < tier ? 'on' : ''));
     b.append(figure, el('b', '', names[type].name), pips);

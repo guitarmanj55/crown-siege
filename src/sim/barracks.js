@@ -1,6 +1,6 @@
 // The Barracks: what permanent training does to a side's units. Data, plus the stats table a battle starts with.
 // training: { [type]: { tier: 0..3, mastery: id } }. Tiers 1 and 2 are small; tier 3 is a mastery, one of two active.
-import { STATS, UNIT_TYPES } from './factions.js';
+import { STATS } from './factions.js';
 
 export const BARRACKS = {
   worker: { tier: '+2% walking speed', masteries: [
@@ -21,6 +21,9 @@ export const BARRACKS = {
   giant: { tier: '+2% health and damage', masteries: [
     { id: 'quake', name: 'Earthshaker', desc: 'Stomp is harder and hits one more' },
     { id: 'laststand', name: 'Last Stand', desc: 'Shatters on death, hurting foes' }] },
+  healer: { tier: '+2% health and healing', masteries: [
+    { id: 'shared', name: 'Shared Light', desc: 'Heals a second soldier by half' },
+    { id: 'ward', name: 'Ward', desc: 'The healed take 20% less harm' }] },
 };
 
 // The masteries' numbers, in one place for tuning. Ranges in world units, times in seconds.
@@ -37,19 +40,21 @@ export const MASTERY = {
   frost: { mul: 0.82, time: 2 },
   quake: { foes: 1, splash: 1.1 },
   laststand: { damage: 45, reach: 75 },
+  shared: 0.5,
+  ward: { mul: 0.8, time: 3 },
 };
 
 /** A side's own stats: the shared ones, or trained copies. */
 export function unitStats(training) {
   const out = {};
-  for (const type of UNIT_TYPES) {
+  for (const type in STATS) {
     const t = training && training[type];
     const base = STATS[type];
     if (!t || !t.tier) { out[type] = base; continue; }
     const s = { ...base };
     const k = 1 + 0.02 * Math.min(2, t.tier);
     if (type === 'worker') s.speed *= k;
-    else { s.hp *= k; s.damage *= k; }
+    else { s.hp *= k; s.damage *= k; if (s.heal) s.heal *= k; }
     if (t.tier >= 3 && BARRACKS[type].masteries.some((m) => m.id === t.mastery)) {
       s.mastery = t.mastery;
       if (t.mastery === 'feet') s.speed *= MASTERY.feet.walk;

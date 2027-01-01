@@ -20,7 +20,7 @@ export function createAI(world, faction, difficulty, tune) {
   const d = { ...(DIFFICULTY[difficulty] || DIFFICULTY.normal), ...tune };
   const band = (faction === 'horde' && WARBANDS[world.warband]) || BALANCED;
   world.factions[faction].incomeMul *= d.income * band.income;
-  return { difficulty, d, band, timer: 0, raids: 0 };
+  return { difficulty, d, band, timer: 0, raids: 0, shaken: 0 };
 }
 
 /** Rough fighting strength: cost-weighted, scaled by remaining health. */
@@ -35,9 +35,9 @@ export function armyValue(world, faction) {
 }
 
 function counts(world, faction) {
-  const c = { worker: 0, melee: 0, ranged: 0, tank: 0, mage: 0, giant: 0 };
-  for (const u of world.units) if (u.faction === faction && u.state !== 'dead') c[u.type]++;
-  for (const q of world.factions[faction].queue) c[q.type]++;
+  const c = { worker: 0 };
+  for (const u of world.units) if (u.faction === faction && u.state !== 'dead') c[u.type] = (c[u.type] || 0) + 1;
+  for (const q of world.factions[faction].queue) c[q.type] = (c[q.type] || 0) + 1;
   return c;
 }
 
@@ -49,18 +49,19 @@ function chooseBuild(world, faction, ai) {
     if (!trainBlock(world, faction, 'worker')) train(world, faction, 'worker');
     return;
   }
-  const army = c.melee + c.ranged + c.tank + c.mage + c.giant;
+  const types = Object.keys(ai.band.mix).filter((t) => !f.locked.has(t));
+  const army = types.reduce((n, t) => n + (c[t] || 0), 0);
   // Pick the type furthest below its share; save up for it rather than spending on something else.
   let pick = 'melee';
   let worst = Infinity;
-  for (const t of ['melee', 'ranged', 'tank', 'mage', 'giant']) {
-    const share = army ? c[t] / army : 0;
+  for (const t of types) {
+    const share = army ? (c[t] || 0) / army : 0;
     const gap = share - ai.band.mix[t];
     if (gap < worst) { worst = gap; pick = t; }
   }
   // Cheap opener: get a few grunts out before saving for brutes.
   if (army < 3) pick = 'melee';
-  if ((pick === 'tank' || pick === 'mage' || pick === 'giant') && STATS[pick].cost.mana > f.mana && f.gold > 250) pick = 'ranged';
+  if (STATS[pick].cost.mana > f.mana && f.gold > 250) pick = 'ranged';
   if (!trainBlock(world, faction, pick)) train(world, faction, pick);
 }
 
@@ -85,7 +86,7 @@ function chooseStance(world, faction, ai) {
     return;
   }
   if (f.stance === 'garrison' && (near === 0 || mine >= theirs * 0.6)) setStance(world, faction, 'defend');
-  if (near > 0) return; // deal with raiders at home first
+  if (near > 0 || world.t < ai.shaken) return; // deal with raiders at home first
   const ready = world.t >= ai.d.firstAttack * ai.band.attackDelay && armyCount >= ai.d.minAttack + ai.band.minArmy && mine >= theirs * ai.d.attackRatio;
   if (ready || (maxed && armyCount > 0)) setStance(world, faction, 'attack');
 }
@@ -126,8 +127,8 @@ function launchRaid(world, faction, ai) {
   const raid = (world.raids || [ai.d.raid])[ai.raids];
   if (!raid || world.t < raid.t || world.factions[enemyOf(faction)].ai) return;
   ai.raids++;
-  for (let i = 0; i < raid.n; i++) spawnUnit(world, faction, 'ranged').raid = true;
-  world.events.push({ type: 'raid', faction, x: world.factions[faction].buildingX });
+  for (let i = 0; i < raid.n; i++) spawnUnit(world, faction, raid.type || 'ranged').raid = true;
+  world.events.push({ type: 'raid', faction, unit: raid.type || 'ranged', x: world.factions[faction].buildingX });
 }
 
 export function stepAI(world, faction, dt) {

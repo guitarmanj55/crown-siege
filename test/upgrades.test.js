@@ -22,8 +22,8 @@ const mastered = (type, mastery) => ({ [type]: { tier: 3, mastery } });
 const lost = (u) => u.maxHp - u.hp;
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg ?? ''} ${a} is not ${b}`);
 
-test('battles without upgrades replay exactly as in release 7', () => {
-  const before = { swarm: [3, 4177073217], brutes: [4, 4186051222], shamans: [5, 1296195230], trolls: [6, 4269846537] };
+test('battles without upgrades replay exactly as in release 9', () => {
+  const before = { swarm: [3, 3108060827], brutes: [4, 3878890007], shamans: [5, 2823249772], trolls: [6, 2383867235] };
   for (const [band, [seed, hash]] of Object.entries(before)) assert.equal(replayHash(seed, band), hash, band);
 });
 
