@@ -1,6 +1,7 @@
 // The campaign: twelve battles in four regions, with stars, gates and unlocks. Pure: works on the save object and
 // turns a battle into createWorld options. Only the stars are saved; wins, gates and unlocks come from them.
 import { boonsFor } from './progress.js';
+import { UNIT_TYPES } from './sim/factions.js';
 
 export const REGIONS = [
   { name: 'Goblin Woods', warband: 'swarm', need: 0, crowns: 10 },
@@ -76,6 +77,13 @@ export function nextBattle(save) {
 /** What the player may not use yet. */
 export function lockedFor(save) {
   return BATTLES.filter((b, i) => b.unlock && !(battleStars(save, i) & WIN)).map((b) => b.unlock);
+}
+
+/** Units the Barracks offers: those unlocked on the road, or all of them for anyone who has won a Skirmish battle. */
+export function trainable(save) {
+  const all = Object.values(save.record).some((r) => r.won > 0);
+  const locked = lockedFor(save);
+  return UNIT_TYPES.filter((t) => all || !locked.includes(t));
 }
 
 /** createWorld options for a battle (add a seed). */

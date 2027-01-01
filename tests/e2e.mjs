@@ -119,6 +119,17 @@ async function battleBar(page, { check }) {
     bad = await fits();
     check(`${at}: upgrade buttons fit`, bad.length === 0, bad.join('; '));
     await shot('keep');
+    await tap('.upBtn >> nth=0');
+    await tap('.upBtn >> nth=0');
+    check(`${at}: the third tier offers two choices`, await page.locator('.upBtn.pick:visible').count() === 2 && await page.locator('.upBtn:not(.pick):visible').count() === 0);
+    bad = await fits();
+    check(`${at}: the two choices fit`, bad.length === 0, bad.join('; '));
+    await shot('choice');
+    await tap('.unitBtn.close');
+    check(`${at}: closing the choices goes back to the four upgrades`, await page.locator('.upBtn:not(.pick):visible').count() === 4);
+    await tap('.upBtn >> nth=0');
+    await tap('.upBtn.pick >> nth=1');
+    check(`${at}: one tap buys the choice`, await page.evaluate(() => window.__crown.world.factions.kingdom.choice.arrows === 'ballista') && await page.locator('.upBtn:not(.pick):visible').count() === 4);
     await tap('.unitBtn.close');
     check(`${at}: closing brings the units back`, await page.locator('#train').isVisible());
     await tap('.unitBtn.sell');

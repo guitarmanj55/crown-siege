@@ -105,7 +105,7 @@ test('every battle builds a world with its warband and tower, and runs', () => {
 
 test('older saves gain an empty campaign and keep the rest; damaged stars are dropped', () => {
   const old = load({ schema: 2, crowns: 77, upgrades: { walls: 2 }, record: { easy: { won: 4, lost: 0, best: 100 } } });
-  assert.equal(old.schema, 3);
+  assert.equal(old.schema, 4);
   assert.deepEqual([old.crowns, old.upgrades.walls, old.record.easy.won], [77, 2, 4]);
   assert.deepEqual(old.campaign, { stars: {} });
   assert.equal(load({ schema: 3, campaign: { stars: { 'old-road': 7 } } }).campaign.stars['old-road'], 7);

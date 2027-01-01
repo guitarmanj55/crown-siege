@@ -211,7 +211,7 @@ h2 { font-size: 26px; }
 
 /* Keep upgrades, in the unit buttons' place after a tap on the keep. */
 .upBtn {
-  width: 121px; height: 62px; padding: 5px 9px 6px; border-radius: 10px; background: var(--btn); border: 1px solid var(--edge);
+  width: 101px; height: 62px; padding: 5px 8px 6px; border-radius: 10px; background: var(--btn); border: 1px solid var(--edge);
   display: flex; flex-direction: column; justify-content: space-between; text-align: left; font-size: 11.5px; line-height: 1.2;
 }
 .upBtn b { font: 600 13px/1.2 var(--serif); color: var(--accent); white-space: nowrap; }
@@ -221,6 +221,14 @@ h2 { font-size: 26px; }
 .upBtn .cost { color: var(--gold); font-size: 13px; font-variant-numeric: tabular-nums; }
 .upBtn:active { background: var(--btn-hi); }
 .upBtn.off { opacity: 0.55; }
+.upBtn .pips i { width: 11px; }
+/* The third tier: two choices in place of the four upgrades. */
+.upBtn.pick { width: 205px; border-color: var(--accent); }
+.upBtn.pick b { font-size: 15px; }
+.upBtn .kind { color: var(--muted); }
+/* A mastered unit, from the Barracks. */
+.unitBtn .mark { position: absolute; top: 19px; left: 6px; width: 7px; height: 7px; transform: rotate(45deg); background: var(--gold); }
+.selling .mark { display: none; }
 .unitBtn.close { width: 46px; justify-content: center; padding: 0; }
 .unitBtn.close svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
 
@@ -234,8 +242,8 @@ h2 { font-size: 26px; }
 @media (max-width: 700px) and (orientation: landscape) {
   .unitBtn, .cmd { width: 52px; }
   .unitBtn.sell, .unitBtn.close { width: 44px; }
-  .upBtn { width: 109px; padding: 5px 7px 6px; }
-  .upBtn b { font-size: 12px; }
+  .upBtn { width: 91px; padding: 5px 6px 6px; font-size: 11px; }
+  .upBtn.pick { width: 178px; }
   .res { max-width: 30%; }
 }
 

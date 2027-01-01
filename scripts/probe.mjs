@@ -5,6 +5,7 @@
 import { createWorld, step } from '../src/sim/world.js';
 import { STATS } from '../src/sim/factions.js';
 import { WARBANDS } from '../src/sim/warbands.js';
+import { BARRACKS } from '../src/sim/barracks.js';
 import { createPlayer } from './player.mjs';
 
 const [diff = 'normal', seeds = '16', band = '-', style = 'plain', tweak = ''] = process.argv.slice(2);
@@ -15,9 +16,12 @@ if (tweak) for (const kv of tweak.split(',')) { const [key, v] = kv.split('='); 
 // ARMY=mage,melee,... tries another player army; MAXMIN=20 calls a stall sooner.
 const mix = (process.env.ARMY || 'melee,ranged,mage,melee,tank,ranged,giant').split(',');
 
+// TRAIN=0 or 1: every unit fully trained in the Barracks, with its first or second mastery.
+const training = process.env.TRAIN ? Object.fromEntries(Object.entries(BARRACKS).map(([t, b]) => [t, { tier: 3, mastery: b.masteries[Number(process.env.TRAIN)].id }])) : undefined;
+
 const rows = [];
 for (let seed = 1; seed <= Number(seeds); seed++) {
-  const w = createWorld({ ai: { horde: diff }, seed, ...(warband ? { warband } : {}) });
+  const w = createWorld({ ai: { horde: diff }, seed, boons: { kingdom: { training } }, ...(warband ? { warband } : {}) });
   const play = createPlayer({ mix, style });
   for (let s = 0; s < 60 * 60 * Number(process.env.MAXMIN || 30) && !w.over; s++) { step(w); play(w, s); }
   rows.push({ r: w.winner === 'kingdom' ? 'W' : w.winner ? 'L' : 'stall', m: w.t / 60, b: w.warband || '' });

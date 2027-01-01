@@ -130,8 +130,8 @@ test('keep upgrades cost gold, stop at the top tier, and refuse when short', () 
     assert.equal(k.keep[id], 0);
     for (const cost of up.costs) {
       k.gold = cost;
-      assert.ok(buyKeepUpgrade(w, 'kingdom', id));
-      assert.equal(k.gold, 0);
+      assert.ok(buyKeepUpgrade(w, 'kingdom', id, up.choices[0].id)); // the third tier needs a choice
+      assert.equal(k.gold, k.keep[id] === 3 ? up.choices[0].gold || 0 : 0);
     }
     k.gold = 9999;
     assert.equal(upgradeBlock(w, 'kingdom', id), 'max');

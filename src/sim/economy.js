@@ -1,6 +1,8 @@
 // Gold, mana, population, the training queue and the mining loop.
-import { STATS } from './factions.js';
-import { drillMul } from './upgrades.js';
+import { STATS, enemyOf } from './factions.js';
+import { drillMul, mineMul, manaMul, costOf, CHOICE } from './upgrades.js';
+import { MASTERY } from './barracks.js';
+import { nearestOf } from './combat.js';
 
 export const POP_CAP = 40;
 export const QUEUE_MAX = 5;
@@ -28,18 +30,19 @@ export function trainBlock(world, faction, type) {
   if (f.locked.has(type)) return 'locked';
   if (f.queue.length >= QUEUE_MAX) return 'queue';
   if (popUsed(world, faction) + s.pop > POP_CAP) return 'pop';
-  if (f.gold < s.cost.gold) return 'gold';
-  if (f.mana < s.cost.mana) return 'mana';
+  const cost = costOf(f, type);
+  if (f.gold < cost.gold) return 'gold';
+  if (f.mana < cost.mana) return 'mana';
   return '';
 }
 
 export function train(world, faction, type) {
   if (trainBlock(world, faction, type)) return false;
   const f = world.factions[faction];
-  const s = STATS[type];
-  f.gold -= s.cost.gold;
-  f.mana -= s.cost.mana;
-  f.queue.push({ type, t: 0 });
+  const cost = costOf(f, type);
+  f.gold -= cost.gold;
+  f.mana -= cost.mana;
+  f.queue.push({ type, t: 0, gold: cost.gold });
   return true;
 }
 
@@ -60,8 +63,8 @@ export function sellUnit(world, faction, type) {
   if (!s) return false;
   for (let i = f.queue.length - 1; i >= 0; i--) {
     if (f.queue[i].type !== type) continue;
+    f.gold += f.queue[i].gold;
     f.queue.splice(i, 1);
-    f.gold += s.cost.gold;
     f.mana = Math.min(MANA_CAP, f.mana + s.cost.mana);
     return true;
   }
@@ -82,28 +85,30 @@ export function sellUnit(world, faction, type) {
 /** A sold unit walks to its keep, hands over what it carries, and pays a refund for the health it has left. */
 export function stepLeaving(world, u, dt) {
   const f = world.factions[u.faction];
-  const s = STATS[u.type];
+  const s = f.units[u.type];
   if (!moveToward(u, f.buildingX, s.speed * 1.2, dt)) return;
-  const mined = u.carry * f.incomeMul;
-  const refund = s.cost.gold * SELL_REFUND * (u.hp / u.maxHp);
+  const mined = u.carry * f.incomeMul * mineMul(f);
+  const refund = u.paid * SELL_REFUND * (u.hp / u.maxHp);
   f.gold += mined + refund;
   f.stats.gold += mined;
   world.events.push({ type: 'coin', faction: u.faction, x: u.x, amount: Math.round(mined + refund) });
   u.gone = true;
 }
 
-export function spawnUnit(world, faction, type, x) {
+export function spawnUnit(world, faction, type, x, paid) {
   const f = world.factions[faction];
   const b = world.buildings[faction];
-  const s = STATS[type];
+  const s = f.units[type];
+  const hp = type !== 'worker' && f.choice.drill === 'veterans' ? s.hp * CHOICE.veterans : s.hp;
   const u = {
     id: world.nextId++,
     faction,
     type,
     x: x ?? (b ? b.x + f.dir * (b.halfW * 0.4) : f.buildingX),
     z: (world.rng() - 0.5) * 28,
-    hp: s.hp,
-    maxHp: s.hp,
+    hp,
+    maxHp: hp,
+    paid: paid ?? costOf(f, type).gold, // what selling it is worth half of
     state: 'idle',
     facing: f.dir,
     cd: 0,
@@ -120,6 +125,11 @@ export function spawnUnit(world, faction, type, x) {
     phase: 'go',
     carry: 0,
     workT: 0,
+    ran: 0, // distance walked since its last blow (Charge)
+    blows: 0, // blows landed (Shield Bash)
+    calmT: 0, // seconds until it counts as out of the fight (Field Medics)
+    slowT: 0, // frost
+    burnT: 0, // fire arrows
   };
   world.units.push(u);
   world.unitById.set(u.id, u);
@@ -130,7 +140,7 @@ export function spawnUnit(world, faction, type, x) {
 export function stepEconomy(world, dt) {
   for (const id of ['kingdom', 'horde']) {
     const f = world.factions[id];
-    f.mana = Math.min(MANA_CAP, f.mana + MANA_PASSIVE * dt);
+    f.mana = Math.min(MANA_CAP, f.mana + MANA_PASSIVE * manaMul(f) * dt);
     f.gold += GOLD_PASSIVE * f.incomeMul * dt;
     for (const k in f.spellCd) if (f.spellCd[k] > 0) f.spellCd[k] = Math.max(0, f.spellCd[k] - dt);
     const q = f.queue[0];
@@ -138,7 +148,7 @@ export function stepEconomy(world, dt) {
       q.t += dt * drillMul(f);
       if (q.t >= STATS[q.type].trainTime) {
         f.queue.shift();
-        spawnUnit(world, id, q.type);
+        spawnUnit(world, id, q.type, undefined, q.gold);
         f.stats.trained++;
         f.stats.byType[q.type] = (f.stats.byType[q.type] || 0) + 1;
       }
@@ -167,13 +177,49 @@ export function moveToward(u, x, speed, dt) {
   const d = Math.min(Math.abs(dx), speed * dt);
   u.x += u.facing * d;
   u.walk += d * 0.09;
+  u.ran += d;
   u.state = 'walk';
+  return false;
+}
+
+/** Bank what a miner carries. */
+function handOver(world, f, u) {
+  const g = u.carry * f.incomeMul * mineMul(f);
+  f.gold += g;
+  f.stats.gold += g;
+  world.events.push({ type: 'coin', faction: u.faction, x: u.x, amount: Math.round(g) });
+  u.carry = 0;
+}
+
+/** Quick Feet: a miner that was hit runs for the keep, waits for the coast to clear, and goes back. True while it does. */
+function stepFleeing(world, u, dt) {
+  const f = world.factions[u.faction];
+  const m = MASTERY.feet;
+  if (u.hitT > 0 && !u.inside) u.flee = true;
+  if (!u.flee) return false;
+  if (!u.inside) {
+    if (!moveToward(u, f.buildingX, f.units.worker.speed * m.speed, dt)) return true;
+    if (u.carry) handOver(world, f, u);
+    u.inside = true;
+    u.state = 'idle';
+    u.workT = 0;
+    return true;
+  }
+  u.workT += dt;
+  u.hp = Math.min(u.maxHp, u.hp + m.heal * dt);
+  if (u.workT < m.hide || (u.workT < m.longest && nearestOf(world, enemyOf(u.faction), f.mines[1], m.clear))) return true;
+  u.inside = false;
+  u.flee = false;
+  u.phase = 'go';
+  u.workT = 0;
   return false;
 }
 
 export function stepWorker(world, u, dt) {
   const f = world.factions[u.faction];
-  const speed = STATS.worker.speed;
+  const s = f.units.worker;
+  const speed = s.speed;
+  if (s.mastery === 'feet' && stepFleeing(world, u, dt)) return;
   if (!u.job) u.job = pickJob(world, u.faction);
   if (u.job === 'crystal') {
     const tx = f.crystalX + (u.jitter - 0.5) * 30;
@@ -182,7 +228,7 @@ export function stepWorker(world, u, dt) {
       u.state = 'mine';
       u.facing = f.crystalX > u.x ? 1 : -1;
       u.workT += dt;
-      f.mana = Math.min(MANA_CAP, f.mana + MANA_PER_WORKER * f.incomeMul * dt);
+      f.mana = Math.min(MANA_CAP, f.mana + MANA_PER_WORKER * f.incomeMul * manaMul(f) * dt);
     }
     return;
   }
@@ -195,14 +241,10 @@ export function stepWorker(world, u, dt) {
     u.state = 'mine';
     u.facing = mineX > u.x ? 1 : -1;
     u.workT += dt;
-    if (u.workT >= MINE_TIME) { u.carry = GOLD_PER_TRIP; u.phase = 'back'; }
+    if (u.workT >= MINE_TIME) { u.carry = s.mastery === 'pockets' ? GOLD_PER_TRIP * MASTERY.pockets : GOLD_PER_TRIP; u.phase = 'back'; }
   } else {
     if (moveToward(u, f.buildingX, speed, dt)) {
-      const g = u.carry * f.incomeMul;
-      f.gold += g;
-      f.stats.gold += g;
-      world.events.push({ type: 'coin', faction: u.faction, x: u.x, amount: Math.round(g) });
-      u.carry = 0;
+      handOver(world, f, u);
       u.phase = 'go';
     }
   }

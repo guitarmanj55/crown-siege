@@ -1,6 +1,8 @@
 // Crowns, daily quests, achievements, the play streak and the shop. Pure: works on the save object,
 // takes the date as an argument, and never touches the DOM or storage (store.js saves).
 import { mulberry32 } from './sim/world.js';
+import { UNIT_TYPES } from './sim/factions.js';
+import { BARRACKS } from './sim/barracks.js';
 
 // Crowns for finishing a battle.
 export const GAME_REWARD = {
@@ -52,6 +54,9 @@ export const UPGRADES = [
   { id: 'storm', name: 'Storm Lore', text: 'Lightning recharges 10% sooner', prices: [90, 180, 280] },
 ];
 
+// The Barracks (sim/barracks.js says what training does): two small tiers, then a mastery that opens both its options.
+export const TRAIN_PRICES = [40, 80, 150];
+
 // Banner colours for the Kingdom's cloth (capes, tabards, flags). Looks only.
 export const BANNERS = [
   { id: 'royal', name: 'Royal blue', price: 0, colors: { cloth: '#3567bf', clothDark: '#24498c' } },
@@ -64,6 +69,7 @@ export function defaultProgress() {
   return {
     crowns: 0,
     upgrades: { treasury: 0, veins: 0, walls: 0, storm: 0 },
+    barracks: cleanBarracks(), // unit type -> { tier, mastery } (the active one, kept from the start so it is never empty)
     useUpgrades: true,
     banners: ['royal'],
     banner: 'royal',
@@ -205,6 +211,39 @@ export function buyUpgrade(save, id) {
   return true;
 }
 
+/** The saved training with anything missing or out of range put right. */
+export function cleanBarracks(b) {
+  const out = {};
+  for (const type of UNIT_TYPES) {
+    const s = (b && b[type]) || {};
+    const ids = BARRACKS[type].masteries.map((m) => m.id);
+    out[type] = {
+      tier: Number.isInteger(s.tier) ? Math.max(0, Math.min(TRAIN_PRICES.length, s.tier)) : 0,
+      mastery: ids.includes(s.mastery) ? s.mastery : ids[0],
+    };
+  }
+  return out;
+}
+
+/** The next tier's price, or null when the unit is a master. */
+export const trainingPrice = (save, type) => TRAIN_PRICES[save.barracks[type].tier] ?? null;
+
+export function buyTraining(save, type) {
+  const price = trainingPrice(save, type);
+  if (price === null || save.crowns < price) return false;
+  save.crowns -= price;
+  save.barracks[type].tier++;
+  return true;
+}
+
+/** Make one of a unit's two masteries the active one. Free, once the mastery is bought. */
+export function chooseMastery(save, type, id) {
+  const b = save.barracks[type];
+  if (b.tier < TRAIN_PRICES.length || !BARRACKS[type].masteries.some((m) => m.id === id)) return false;
+  b.mastery = id;
+  return true;
+}
+
 /** Buy a banner if needed, then fly it. */
 export function chooseBanner(save, id) {
   const b = BANNERS.find((x) => x.id === id);
@@ -231,5 +270,6 @@ export function boonsFor(save) {
     income: 1 + 0.05 * n('veins'),
     buildingHp: 1 + 0.08 * n('walls'),
     spellCd: 1 - 0.1 * n('storm'),
+    ...(save.useUpgrades ? { training: save.barracks } : {}),
   };
 }

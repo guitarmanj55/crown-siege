@@ -188,6 +188,22 @@ function drawUnits(ctx, world, cam, t) {
   }
   for (const u of list) drawUnitFigure(ctx, u, sx(cam, u.x), gy + u.z * 0.55 * s, s, t);
   for (const u of list) {
+    if (u.state === 'dead') continue;
+    const x = sx(cam, u.x), y = gy + u.z * 0.55 * s, tall = u.type === 'giant' ? 1.7 : u.type === 'tank' ? 1.3 : 1;
+    if (u.burnT > 0) for (let i = 0; i < 3; i++) { // small flames that lick upward
+      const k = (t * 1.6 + i / 3 + u.jitter) % 1;
+      ctx.globalAlpha = (1 - k) * 0.85;
+      ctx.fillStyle = i === 1 ? '#ffd24a' : '#ff7a2a';
+      ctx.beginPath(); ctx.ellipse(x + Math.sin(i * 2.4 + u.id) * 6 * s * tall, y - (12 + k * 24) * s * tall, 2.6 * s * tall * (1 - k * 0.5), 5 * s * tall * (1 - k * 0.5), 0, 0, TAU); ctx.fill();
+    }
+    if (u.slowT > 0) { // frost at the feet
+      ctx.globalAlpha = Math.min(1, u.slowT) * 0.75;
+      ctx.fillStyle = '#c8f0ff';
+      for (const d of [-7, -2, 4, 8]) { ctx.beginPath(); ctx.moveTo(x + (d - 2) * s * tall, y + 2 * s); ctx.lineTo(x + d * s * tall, y - (7 + (d & 3) * 2) * s * tall); ctx.lineTo(x + (d + 2) * s * tall, y + 2 * s); ctx.fill(); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  for (const u of list) {
     if (u.state === 'dead' || u.hp >= u.maxHp) continue;
     const x = sx(cam, u.x), y = gy + (u.z * 0.55 - (u.type === 'giant' ? 92 : u.type === 'tank' ? 70 : 54)) * s;
     const k = u.hp / u.maxHp;
@@ -214,14 +230,20 @@ function drawProjectiles(ctx, world, cam) {
       ctx.beginPath(); ctx.arc(x - s, y - s, 1.4 * s, 0, TAU); ctx.fill();
       continue;
     }
-    const spear = p.from === 'ranged' && p.faction === 'horde';
-    const len = (spear ? 16 : 10) * s;
+    const bolt = p.kind === 'bolt';
+    const spear = bolt || (p.from === 'ranged' && p.faction === 'horde');
+    const len = (bolt ? 24 : spear ? 16 : 10) * s;
     const dx = Math.cos(p.angle) * len, dy = Math.sin(p.angle) * len;
     ctx.strokeStyle = spear ? '#6b4a2a' : '#e9dcb8';
-    ctx.lineWidth = (spear ? 2 : 1.4) * s;
+    ctx.lineWidth = (bolt ? 3.4 : spear ? 2 : 1.4) * s;
     ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x, y); ctx.stroke();
     ctx.fillStyle = spear ? '#9a9a90' : '#cfd8e6';
-    ctx.beginPath(); ctx.arc(x, y, 1.4 * s, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, (bolt ? 2.6 : 1.4) * s, 0, TAU); ctx.fill();
+    if (p.from === 'keep' && world.factions[p.faction].choice.arrows === 'fire') {
+      ctx.globalAlpha = 0.5; ctx.fillStyle = '#ff8a2a';
+      ctx.beginPath(); ctx.arc(x, y, 4.5 * s, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   }
 }
 

@@ -75,7 +75,7 @@ function startGame() {
   mode = 'playing';
   showScreen(null);
   resize(); // puts the ground back at its playing height; the minimap has a size only once the HUD is showing
-  hud.reset(world.factions[PLAYER].locked);
+  hud.reset(world.factions[PLAYER]);
   const band = WARBANDS[world.warband];
   if (battle === null) hud.say(band.name, band.hint, 7);
   else hud.say(BATTLES[battle].name, BATTLES[battle].twist, 7);
@@ -283,11 +283,12 @@ function doSell(type) {
   if (mode !== 'playing' || world.over) return;
   sfx(sellUnit(world, PLAYER, type) ? 'click' : 'denied');
 }
-function doUpgrade(id) {
+function doUpgrade(id, choice) {
   unlockAudio();
-  if (mode !== 'playing') return;
-  if (!buyKeepUpgrade(world, PLAYER, id)) { sfx('denied'); return; }
-  sfx('coin');
+  if (mode !== 'playing') return false;
+  const ok = buyKeepUpgrade(world, PLAYER, id, choice);
+  sfx(ok ? 'coin' : 'denied');
+  return ok;
 }
 function toggleKeep() {
   if (mode !== 'playing' || world.over || world.factions[PLAYER].locked.has('keep')) return;

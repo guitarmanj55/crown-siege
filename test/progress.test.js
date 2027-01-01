@@ -93,7 +93,7 @@ test('the shop sells upgrade tiers and banners for crowns, and upgrades become b
   while (buyUpgrade(s, 'walls'));
   assert.equal(s.upgrades.walls, UPGRADES.find((u) => u.id === 'walls').prices.length);
   assert.equal(upgradePrice(s, 'walls'), null);
-  assert.deepEqual(boonsFor(s), { startGold: 40, income: 1, buildingHp: 1 + 0.08 * 3, spellCd: 1 });
+  assert.deepEqual(boonsFor(s), { startGold: 40, income: 1, buildingHp: 1 + 0.08 * 3, spellCd: 1, training: s.barracks });
   s.useUpgrades = false;
   assert.deepEqual(boonsFor(s), { startGold: 0, income: 1, buildingHp: 1, spellCd: 1 });
 
@@ -138,7 +138,7 @@ test('battle stats feed the quests: units trained by type and lightning kills', 
 test('a schema 1 save loads with its record kept and wins counted toward achievements', () => {
   const old = { schema: 1, difficulty: 'hard', sound: false, record: { easy: { won: 3, lost: 1, best: 200 }, normal: { won: 2, lost: 4, best: 500 }, hard: { won: 0, lost: 2, best: null } } };
   const s = freshSave(old);
-  assert.equal(s.schema, 3);
+  assert.equal(s.schema, 4);
   assert.equal(s.difficulty, 'hard');
   assert.equal(s.sound, false);
   assert.equal(s.record.easy.won, 3);

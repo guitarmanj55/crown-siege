@@ -1,7 +1,8 @@
 // The world: map, factions, units, and the fixed-step update. Pure: no DOM, no timers.
 import { FACTIONS, UNIT_TYPES } from './factions.js';
 import { stepEconomy, spawnUnit, stepWorker, stepLeaving } from './economy.js';
-import { stepCombat, buildIndex, SIEGE_START } from './combat.js';
+import { stepCombat, stepBurn, buildIndex, SIEGE_START } from './combat.js';
+import { unitStats, MASTERY } from './barracks.js';
 import { stepSoldier } from './orders.js';
 import { stepSpells } from './spells.js';
 import { stepAI, createAI } from './ai.js';
@@ -49,7 +50,9 @@ function createFaction(id, opts) {
     stance: 'defend',
     queue: [],
     spellCd: { lightning: 0 },
-    keep: { arrows: 0, drill: 0, armour: 0, ...start.keep }, // upgrades bought this battle
+    units: unitStats(boons.training), // this side's own stats: the shared ones, plus the Barracks
+    keep: { arrows: 0, drill: 0, armour: 0, mines: 0, ...start.keep }, // upgrade tiers bought this battle
+    choice: {}, // the third tier's pick, by upgrade (see upgrades.js)
     locked: new Set((opts.locked && opts.locked[id]) || []), // unit types, 'lightning' and 'keep' it may not use
     incomeMul: boons.income ?? 1,
     spellCdMul: boons.spellCd ?? 1,
@@ -62,7 +65,8 @@ function createFaction(id, opts) {
 
 /**
  * opts: { seed, warband (default: picked by the seed when the computer plays the Horde), ai: { kingdom?: 'easy'|'normal'|'hard', horde?: ... }, workers, gold, mana,
- *   boons: { kingdom?: { startGold, income, spellCd, buildingHp } } } (boons: the player's shop upgrades, as multipliers)
+ *   boons: { kingdom?: { startGold, income, spellCd, buildingHp, training } } }
+ *   (boons: the player's shop upgrades, as multipliers, and Barracks training, see barracks.js)
  * For campaign battles: start: { [faction]: { gold, mana, workers, army: { type: n }, keep: { armour: 1 } } }, locked: { [faction]: [...] },
  *   raids: [{ t, n }] (instead of the difficulty's one), siegeStart (s), tune (overrides the Horde's DIFFICULTY values)
  */
@@ -125,7 +129,10 @@ export function step(world, dt = STEP) {
   buildIndex(world);
   for (const u of world.units) {
     if (u.state === 'dead') { u.deadT += dt; continue; }
-    if (u.cd > 0) u.cd -= dt;
+    if (u.cd > 0) u.cd -= u.slowT > 0 ? dt * MASTERY.frost.mul : dt;
+    if (u.slowT > 0) u.slowT -= dt;
+    if (u.calmT > 0) u.calmT -= dt;
+    if (u.burnT > 0) { stepBurn(world, u, dt); if (u.state === 'dead') continue; }
     if (u.hitT > 0) u.hitT -= dt;
     if (u.leaving) stepLeaving(world, u, dt);
     else if (u.type === 'worker') stepWorker(world, u, dt);

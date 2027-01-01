@@ -1,12 +1,12 @@
 // Settings and progress in localStorage. Every access is wrapped: private mode or blocked storage must not break the game.
-import { defaultProgress, UPGRADES, BANNERS } from '../progress.js';
+import { defaultProgress, cleanBarracks, UPGRADES, BANNERS } from '../progress.js';
 import { cleanCampaign } from '../campaign.js';
 
 const KEY = 'crownsiege_v1';
 
 function defaults() {
   const rec = () => ({ won: 0, lost: 0, best: null });
-  return { schema: 3, difficulty: 'normal', sound: true, record: { easy: rec(), normal: rec(), hard: rec() }, ...defaultProgress() };
+  return { schema: 4, difficulty: 'normal', sound: true, record: { easy: rec(), normal: rec(), hard: rec() }, ...defaultProgress() };
 }
 
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
@@ -17,7 +17,7 @@ export function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!s || typeof s !== 'object') return d;
-    const out = { ...d, ...s, schema: 3, record: { ...d.record } };
+    const out = { ...d, ...s, schema: 4, record: { ...d.record } };
     for (const k of Object.keys(d.record)) out.record[k] = { ...d.record[k], ...(s.record && s.record[k]) };
     if (!['easy', 'normal', 'hard'].includes(out.difficulty)) out.difficulty = 'normal';
     // Schema 1 -> 2: crowns, quests and the shop. Missing or broken fields fall back to the defaults;
@@ -45,6 +45,7 @@ export function loadSave() {
     }
     out.achieved = arr(s.achieved).filter((a) => typeof a === 'string');
     out.campaign = cleanCampaign(s.campaign); // schema 2 -> 3: the campaign, empty for older saves
+    out.barracks = cleanBarracks(s.barracks); // schema 3 -> 4: the Barracks, untrained for older saves
     return out;
   } catch {
     return d;

@@ -1,6 +1,6 @@
 # Release 8: upgrades that are choices
 
-Status: waiting for Oli's approval, 2026-12-31. Built after the campaign (Release 7,
+Status: approved 2027-01-01 (numbers below are as tuned while building). Built after the campaign (Release 7,
 `2026-12-31-campaign-design.md`).
 
 ## Why
@@ -35,14 +35,14 @@ and prices below are proposals until he approves them.
 ## The Barracks (crowns, permanent)
 | Unit | Mastery: one of two |
 |---|---|
-| Dwarf Miner | **Deep Pockets:** carries 15% more. **Quick Feet:** runs for the keep when attacked, then goes back to work |
-| Footman | **Charge:** the first blow after a run hits for double. **Raised Shield:** arrows and spears hurt 30% less |
-| Elf Archer | **Longbow:** +15% range. **Piercing Arrow:** passes through to a second foe at half damage |
-| Shield Knight | **Bulwark:** soldiers just behind take 25% less from missiles. **Shield Bash:** every third blow knocks a foe back |
+| Dwarf Miner | **Deep Pockets:** carries 10% more. **Quick Feet:** walks 10% faster and runs for the keep when attacked, then goes back to work |
+| Footman | **Charge:** the first blow after a run hits 60% harder. **Raised Shield:** arrows and spears hurt 20% less |
+| Elf Archer | **Longbow:** +10% range. **Piercing Arrow:** passes through to a second foe at a third of the damage |
+| Shield Knight | **Bulwark:** soldiers just behind take 15% less from missiles. **Shield Bash:** every fourth blow knocks a foe back |
 | Battle Wizard | **Wide Blast:** the splash reaches two more foes. **Frost Orb:** hit foes move and strike 25% slower for 2 s |
 | Stone Golem | **Earthshaker:** the stomp reaches two more foes. **Last Stand:** shatters on death, hurting foes around it |
 
-- **Tiers 1 and 2:** +4% health and +4% damage each (miners: +4% walking speed). 40 and 80 crowns.
+- **Tiers 1 and 2:** +2% health and +2% damage each (miners: +2% walking speed). 40 and 80 crowns.
 - **Mastery:** 150 crowns, both options included. All six units: 1,620 crowns.
 - A unit appears in the Barracks once it is unlocked in the campaign, or straight away for anyone who has already
   won a Skirmish battle, so nobody loses access to what they have been using.

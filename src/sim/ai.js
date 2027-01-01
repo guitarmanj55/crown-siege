@@ -110,15 +110,15 @@ function chooseSpell(world, faction, ai) {
   if (best >= need) castSpell(world, faction, 'lightning', bestX);
 }
 
-/** Spare gold goes on the cheapest keep upgrade left. */
-function chooseUpgrade(world, faction) {
+/** Spare gold goes on the cheapest keep upgrade left; the warband decides its third tiers. */
+function chooseUpgrade(world, faction, ai) {
   const f = world.factions[faction];
   let pick = null, cost = Infinity;
   for (const id in KEEP_UPGRADES) {
     const c = KEEP_UPGRADES[id].costs[f.keep[id]];
     if (!upgradeBlock(world, faction, id) && c < cost) { cost = c; pick = id; }
   }
-  if (pick && f.gold >= cost + SPARE_GOLD) buyKeepUpgrade(world, faction, pick);
+  if (pick && f.gold >= cost + SPARE_GOLD) buyKeepUpgrade(world, faction, pick, ai.band.picks[pick]);
 }
 
 /** Small raids on the player's miners: the difficulty's early one, or the battle's own list. Not against another computer (the menu battle). */
@@ -137,7 +137,7 @@ export function stepAI(world, faction, dt) {
   ai.timer = ai.d.think;
   launchRaid(world, faction, ai);
   chooseBuild(world, faction, ai);
-  chooseUpgrade(world, faction);
+  chooseUpgrade(world, faction, ai);
   chooseStance(world, faction, ai);
   chooseSpell(world, faction, ai);
 }

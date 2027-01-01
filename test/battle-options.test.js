@@ -38,7 +38,7 @@ test('start sets one side\'s gold, mana, miners, army and keep upgrades', () => 
   assert.equal(w.factions.horde.mana, 200);
   assert.equal(countUnits(w, 'horde', 'melee'), 4);
   assert.equal(countUnits(w, 'horde', 'giant'), 1);
-  assert.deepEqual(w.factions.horde.keep, { arrows: 0, drill: 0, armour: 1 });
+  assert.deepEqual(w.factions.horde.keep, { arrows: 0, drill: 0, armour: 1, mines: 0 });
   for (const u of w.units) if (u.faction === 'horde' && u.type !== 'worker') assert.ok(Math.abs(u.x - w.factions.horde.defendX) < 200, 'on its own line');
 });
 
