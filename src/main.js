@@ -12,13 +12,13 @@ import { createFx, fxEvent, updateFx, drawFx, drawFlash, burst } from './render/
 import { createCamera, resizeCamera, updateCamera, centerOn, drawMinimap, sx } from './render/camera.js';
 import { createHud } from './ui/hud.js';
 import { attachInput } from './ui/input.js';
-import { showScreen, renderTitle, renderSkirmish, renderCrowns, renderEnd, renderSound, renderQuests, renderShop } from './ui/menus.js';
+import { showScreen, renderTitle, renderSkirmish, renderCrowns, renderEnd, renderSound, renderQuests, renderShop, renderBarracks } from './ui/menus.js';
 import { renderMap, showBattle, starRow, campaignLine } from './ui/map.js';
 import { BATTLES, battleBlock, battleOptions, nextBattle, recordBattle } from './campaign.js';
 import { loadSave, writeSave, recordResult } from './ui/store.js';
 import { unlockAudio, sfx, setSound, suspendAudio, resumeAudio } from './audio.js';
 import { FACTIONS } from './sim/factions.js';
-import { refreshDaily, summarize, applyGame, checkAchievements, boonsFor, buyUpgrade, chooseBanner, bannerColors } from './progress.js';
+import { refreshDaily, summarize, applyGame, checkAchievements, boonsFor, buyUpgrade, buyTraining, chooseMastery, chooseBanner, bannerColors } from './progress.js';
 
 const PLAYER = 'kingdom';
 const $ = (s) => document.querySelector(s);
@@ -355,6 +355,22 @@ const shopHandlers = {
   },
 };
 
+let soldier = 'melee'; // the one chosen in the Barracks
+const barracksHandlers = {
+  onSelect(type) { soldier = type; sfx('click'); renderBarracks(save, soldier, barracksHandlers); },
+  onTrain(type) {
+    sfx(buyTraining(save, type) ? 'coin' : 'denied');
+    writeSave(save);
+    renderBarracks(save, soldier, barracksHandlers);
+  },
+  onMastery(type, id) {
+    if (!chooseMastery(save, type, id)) { sfx('denied'); return; }
+    sfx('click');
+    writeSave(save);
+    renderBarracks(save, soldier, barracksHandlers);
+  },
+};
+
 const hud = createHud(PLAYER, {
   onTrain: doTrain,
   onSell: doSell,
@@ -418,13 +434,14 @@ $('#questsBtn').addEventListener('click', () => {
   sfx('click');
 });
 $('#shopBtn').addEventListener('click', () => { unlockAudio(); renderShop(save, shopHandlers); showScreen('shop'); sfx('click'); });
+$('#barracksBtn').addEventListener('click', () => { unlockAudio(); renderBarracks(save, soldier, barracksHandlers); showScreen('barracks'); sfx('click'); });
 $('#upgradesToggle').addEventListener('click', () => {
   save.useUpgrades = !save.useUpgrades;
   writeSave(save);
   renderShop(save, shopHandlers);
   sfx('click');
 });
-for (const b of document.querySelectorAll('#quests .back, #shop .back')) b.addEventListener('click', showMenu);
+for (const b of document.querySelectorAll('#quests .back, #shop .back, #barracks .back')) b.addEventListener('click', showMenu);
 $('#resumeBtn').addEventListener('click', resume);
 $('#restartBtn').addEventListener('click', startGame);
 $('#quitBtn').addEventListener('click', leave);

@@ -1,8 +1,12 @@
 // Title, help, quests, shop, pause and end screens.
-import { dailyQuests, achievementList, streakBonus, dayKey, UPGRADES, BANNERS, upgradePrice } from '../progress.js';
+import { dailyQuests, achievementList, streakBonus, dayKey, UPGRADES, BANNERS, upgradePrice, trainingPrice, TRAIN_PRICES } from '../progress.js';
+import { trainable } from '../campaign.js';
+import { BARRACKS } from '../sim/barracks.js';
+import { FACTIONS } from '../sim/factions.js';
+import { drawIcon } from './hud.js';
 
 const $ = (s) => document.querySelector(s);
-const SCREENS = ['title', 'map', 'skirmish', 'help','quests', 'shop', 'pause', 'end'];
+const SCREENS = ['title', 'map', 'skirmish', 'help', 'quests', 'shop', 'barracks', 'pause', 'end'];
 
 export function showScreen(name) {
   for (const s of SCREENS) $('#' + s).hidden = s !== name;
@@ -136,6 +140,61 @@ export function renderShop(save, handlers) {
   const t = $('#upgradesToggle');
   t.textContent = `Upgrades: ${save.useUpgrades ? 'on' : 'off'}`;
   t.setAttribute('aria-checked', String(save.useUpgrades));
+}
+
+/** The parade line: every unlocked unit in a row, and the chosen one's training below. handlers: { onSelect(type), onTrain(type), onMastery(type, id) } */
+export function renderBarracks(save, chosen, handlers) {
+  renderCrowns(save);
+  $('#barracksOff').hidden = save.useUpgrades;
+  const key = document.activeElement?.dataset?.key; // redrawn below, so put the keyboard focus back
+  const names = FACTIONS.kingdom.units;
+  const line = $('#parade');
+  line.textContent = '';
+  for (const type of trainable(save)) {
+    const { tier } = save.barracks[type];
+    const b = el('button', 'soldier' + (type === chosen ? ' on' : ''));
+    b.type = 'button';
+    b.dataset.key = type;
+    b.setAttribute('aria-pressed', String(type === chosen));
+    b.setAttribute('aria-label', `${names[type].name}, trained ${tier} of ${TRAIN_PRICES.length}`);
+    const figure = el('canvas');
+    drawIcon(figure, type, 96, 86, 1.25, 12);
+    const pips = el('span', 'pips');
+    for (let i = 0; i < TRAIN_PRICES.length; i++) pips.append(el('i', i < tier ? 'on' : ''));
+    b.append(figure, el('b', '', names[type].name), pips);
+    b.addEventListener('click', () => handlers.onSelect(type));
+    line.append(b);
+  }
+
+  const { tier, mastery } = save.barracks[chosen];
+  const price = trainingPrice(save, chosen);
+  const info = el('div', 'drillInfo');
+  info.append(el('b', '', names[chosen].name));
+  if (price === null) info.append(el('span', '', 'Fully trained. Tap a mastery to swap, free.'));
+  else {
+    info.append(el('span', '', tier === TRAIN_PRICES.length - 1 ? 'Next: both masteries, one in use at a time' : `Next: ${BARRACKS[chosen].tier}`));
+    const buy = el('button', 'buy' + (save.crowns < price ? ' poor' : ''));
+    buy.type = 'button';
+    buy.dataset.key = 'train';
+    buy.innerHTML = `Train <i class="ico crown"></i>${price}`;
+    buy.setAttribute('aria-label', `Train ${names[chosen].name} for ${price} crowns`);
+    buy.addEventListener('click', () => handlers.onTrain(chosen));
+    info.append(buy);
+  }
+  const drill = $('#drill');
+  drill.textContent = '';
+  drill.append(info);
+  for (const m of BARRACKS[chosen].masteries) {
+    const on = price === null && m.id === mastery;
+    const b = el('button', 'mastery' + (on ? ' on' : '') + (price === null ? '' : ' shut'));
+    b.type = 'button';
+    b.dataset.key = m.id;
+    b.setAttribute('aria-pressed', String(on));
+    b.append(el('b', '', m.name), el('span', '', m.desc), el('span', 'state', price !== null ? 'Needs full training' : on ? 'In use' : 'Tap to use'));
+    b.addEventListener('click', () => handlers.onMastery(chosen, m.id));
+    drill.append(b);
+  }
+  if (key) $(`#barracks [data-key="${key}"]`)?.focus();
 }
 
 export function renderSound(on) {

@@ -147,6 +147,60 @@ async function battleBar(page, { check }) {
   await page.setViewportSize({ width: 402, height: 874 });
 }
 
+// The Barracks by touch: training a soldier, swapping its mastery, and the mark on its button in battle.
+async function barracks(page, { check }) {
+  const tap = async (s) => { const b = await page.locator(s).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(120); };
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('crownsiege_v1')));
+  // A Skirmish win opens all six; 500 crowns to spend.
+  await page.evaluate(() => { const k = 'crownsiege_v1', s = JSON.parse(localStorage.getItem(k)); s.record.easy.won = 1; s.crowns = 500; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.reload({ waitUntil: 'load' });
+  for (const [width, height, side, bottom] of [[874, 402, 62, 21], [667, 375, 0, 0]]) {
+    const at = `barracks ${width}x${height}`;
+    await page.setViewportSize({ width, height });
+    await page.evaluate(([s, b]) => { for (const [k, v] of [['--l', s], ['--r', s], ['--b', b]]) document.documentElement.style.setProperty(k, v + 'px'); }, [side, bottom]);
+    await page.waitForTimeout(150);
+    await tap('#barracksBtn');
+    const bad = [];
+    const soldiers = await page.locator('.soldier').count();
+    if (soldiers !== 6) bad.push(`${soldiers} soldiers`);
+    for (let i = 0; i < soldiers; i++) {
+      await tap(`.soldier >> nth=${i}`);
+      bad.push(...await page.evaluate(([s, b]) => {
+        const out = [], p = document.querySelector('#barracks .panel');
+        if (p.scrollHeight > p.clientHeight) out.push('panel scrolls');
+        for (const e of document.querySelectorAll('#barracks button')) {
+          const q = e.getBoundingClientRect(), n = e.getAttribute('aria-label') || e.textContent;
+          if (q.width < 43.9 || q.height < 43.9) out.push('small: ' + n);
+          if (q.left < s || q.right > innerWidth - s || q.bottom > innerHeight - b) out.push('outside: ' + n);
+          if (e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight) out.push('cut: ' + n);
+          for (const c of e.querySelectorAll('b')) if (c.getBoundingClientRect().width > q.width) out.push('name too wide: ' + n);
+        }
+        return out;
+      }, [side, bottom]));
+    }
+    check(`${at}: six soldiers, each one's training fits`, bad.length === 0, [...new Set(bad)].join('; '));
+    await tap('[data-key="melee"]');
+    if (width === 874) {
+      await page.screenshot({ path: fileURLToPath(new URL('../../e2e-kit/out/crown-siege/barracks-new.png', import.meta.url)) });
+      await tap('[data-key="shield"]');
+      check(`${at}: no mastery before full training`, (await saved()).barracks.melee.mastery === 'charge');
+      const had = (await saved()).crowns;
+      for (let i = 0; i < 3; i++) await tap('#drill .buy');
+      const s = await saved();
+      check(`${at}: three tiers cost 270 crowns`, s.barracks.melee.tier === 3 && had - s.crowns === 270, JSON.stringify([s.barracks.melee, had, s.crowns]));
+      await tap('[data-key="shield"]');
+      check(`${at}: one tap swaps the mastery`, (await saved()).barracks.melee.mastery === 'shield' && /In use/.test(await page.locator('[data-key="shield"]').textContent()));
+    }
+    await page.screenshot({ path: fileURLToPath(new URL(`../../e2e-kit/out/crown-siege/barracks-${width}.png`, import.meta.url)) });
+    await tap('#barracks .back');
+  }
+  await tap('#skirmishBtn'); await tap('#playBtn');
+  check('barracks: the mastery is used and marked in battle', await page.evaluate(() => window.__crown.world.factions.kingdom.units.melee.mastery === 'shield') && await page.locator('.unitBtn .mark:visible').count() === 1);
+  await tap('#pauseBtn'); await tap('#quitBtn');
+  await page.evaluate(() => document.documentElement.removeAttribute('style'));
+  await page.setViewportSize({ width: 402, height: 874 });
+}
+
 // The campaign by touch: the map, a locked battle, the first battle's short bar, winning, and the next battle opening.
 async function campaign(page, { check }) {
   const shot = (n) => page.screenshot({ path: fileURLToPath(new URL(`../../e2e-kit/out/crown-siege/campaign-${n}.png`, import.meta.url)) });
@@ -210,6 +264,11 @@ async function campaign(page, { check }) {
 async function offlineCampaign(page, { check }) {
   await page.setViewportSize({ width: 874, height: 402 });
   await page.waitForTimeout(250);
+  await page.locator('#barracksBtn').click();
+  await page.locator('[data-key="worker"]').click();
+  await page.locator('#drill .buy').click();
+  check('offline: training a soldier works and is saved', await page.evaluate(() => { const b = JSON.parse(localStorage.getItem('crownsiege_v1')).barracks; return b.worker.tier === 1 && b.melee.mastery === 'shield'; }));
+  await page.locator('#barracks .back').click();
   await page.locator('#campaignBtn').click();
   check('offline: the stars are kept', (await page.locator('#mapStars').textContent()) === '3/36');
   await page.locator('#fightBtn').click();
@@ -217,16 +276,39 @@ async function offlineCampaign(page, { check }) {
   check('offline: the next battle starts', await page.evaluate(() => window.__crown.world.t > 0 && document.querySelector('#news').textContent.includes('Night Raid')));
 }
 
+// Every screen, for the kit's island, home bar and hidden-button checks.
+const battle = async (page) => { await page.click('#skirmishBtn'); await page.click('#playBtn'); await page.locator('#train').waitFor(); };
+const ended = (loser) => async (page) => {
+  await battle(page);
+  await page.evaluate((id) => { window.__crown.world.buildings[id].hp = 0; }, loser);
+  await page.locator('#againBtn').waitFor({ timeout: 15000 });
+};
+const SCREENS = [
+  { name: 'battle', open: battle },
+  { name: 'paused', open: async (page) => { await battle(page); await page.click('#pauseBtn'); }, overlay: '#pause' },
+  { name: 'won', open: ended('horde'), overlay: '#end' },
+  { name: 'lost', open: ended('kingdom'), overlay: '#end' },
+  { name: 'map', open: (page) => page.click('#campaignBtn') },
+  { name: 'skirmish', open: (page) => page.click('#skirmishBtn') },
+  { name: 'quests', open: (page) => page.click('#questsBtn') },
+  { name: 'shop', open: (page) => page.click('#shopBtn') },
+  { name: 'barracks', open: (page) => page.click('#barracksBtn') },
+  { name: 'help', open: (page) => page.click('#helpBtn') },
+];
+
 await runPhoneCheck({
   name: 'crown-siege',
   appDir: fileURLToPath(new URL('..', import.meta.url)),
   port: 9131,
+  orientations: ['landscape'], // upright it only asks you to turn the phone
+  screens: SCREENS,
   flow: async (page, ctx) => {
     await baseFlash(page, ctx);
     await titleBattle(page, ctx);
     await titleLandscape(page, ctx);
     await battleBar(page, ctx);
     await campaign(page, ctx);
+    await barracks(page, ctx);
   },
   offline: offlineCampaign,
 });

@@ -12,15 +12,15 @@ function iconUnit(type) {
   return { faction: 'kingdom', type, facing: 1, state: 'idle', atkT: -1, jitter: 0, walk: 0, hitT: 0, hp: 1, maxHp: 1, carry: 0, workT: 0, z: 0 };
 }
 
-export function drawIcon(canvas, type) {
+/** A Kingdom unit standing in a canvas of w x h CSS pixels; scale is for a figure of normal size, feet the room left below. */
+export function drawIcon(canvas, type, w = 50, h = 42, scale = 0.68, feet = 2) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const w = 50, h = 42;
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   const c = canvas.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   const look = LOOKS[FACTIONS.kingdom.units[type].look];
-  drawUnitFigure(c, iconUnit(type), 25, 40, 0.68 / Math.sqrt(look.size), 0.6);
+  drawUnitFigure(c, iconUnit(type), w / 2, h - feet, scale / Math.sqrt(look.size), 0.6);
 }
 
 export function createHud(player, handlers) {

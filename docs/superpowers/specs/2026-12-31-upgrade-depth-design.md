@@ -39,8 +39,8 @@ and prices below are proposals until he approves them.
 | Footman | **Charge:** the first blow after a run hits 60% harder. **Raised Shield:** arrows and spears hurt 20% less |
 | Elf Archer | **Longbow:** +10% range. **Piercing Arrow:** passes through to a second foe at a third of the damage |
 | Shield Knight | **Bulwark:** soldiers just behind take 15% less from missiles. **Shield Bash:** every fourth blow knocks a foe back |
-| Battle Wizard | **Wide Blast:** the splash reaches two more foes. **Frost Orb:** hit foes move and strike 25% slower for 2 s |
-| Stone Golem | **Earthshaker:** the stomp reaches two more foes. **Last Stand:** shatters on death, hurting foes around it |
+| Battle Wizard | **Wide Blast:** the splash is a little wider and hits one more foe. **Frost Orb:** hit foes move and strike about a fifth slower for 2 s |
+| Stone Golem | **Earthshaker:** the stomp is a little harder and hits one more foe. **Last Stand:** shatters on death, hurting foes around it |
 
 - **Tiers 1 and 2:** +2% health and +2% damage each (miners: +2% walking speed). 40 and 80 crowns.
 - **Mastery:** 150 crowns, both options included. All six units: 1,620 crowns.
